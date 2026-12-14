@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // WindowsPrivilegeView is the JSON shape of a Windows privilege entry.
@@ -38,7 +38,7 @@ func (c *Client) WgzFrype(sessionID string) ([]WindowsPrivilegeView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	resp, err := c.RPC.WgzFrype(ctx, &cpmfczjv.WgzFrypeRoc{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -58,7 +58,7 @@ func (c *Client) SqxjcbnXqaqvKkzkn(sessionID string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	resp, err := c.RPC.SqxjcbnXqaqvKkzkn(ctx, &cpmfczjv.SqxjcbnXqaqvKkzknHya{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return "", err
@@ -84,7 +84,7 @@ func (c *Client) RunAs(sessionID, username, processName, args string) (string, b
 		Username:    username,
 		ProcessName: processName,
 		Args:        args,
-		Request:     &commonpb.Request{SessionID: sessionID},
+		Request:     &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return "", false, err

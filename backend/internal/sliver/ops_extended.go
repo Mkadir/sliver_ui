@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // opTimeoutExt — extended operations use a longer timeout for assembly/DLL execution
@@ -27,7 +27,7 @@ func (c *Client) UviysfwQksqwjvi(sessionID string, assembly []byte, arguments, p
 		Assembly:  assembly,
 		Arguments: []string{arguments},
 		Process:   process,
-		Request:   &commonpb.Request{SessionID: sessionID},
+		Request:   &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -51,7 +51,7 @@ func (c *Client) Ikjwlast(sessionID string, data []byte, processName, args, entr
 		ProcessName: processName,
 		Args:        []string{args},
 		EntryPoint:  entryPoint,
-		Request:     &commonpb.Request{SessionID: sessionID},
+		Request:     &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -71,7 +71,7 @@ func (c *Client) IneenBfl(sessionID string, data []byte, processName, args, entr
 		ProcessName: processName,
 		Args:        []string{args},
 		EntryPoint:  entryPoint,
-		Request:     &commonpb.Request{SessionID: sessionID},
+		Request:     &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -96,7 +96,7 @@ func (c *Client) Migrate(sessionID string, pid uint32) error {
 		Config: &clientpb.ImplantConfig{
 			HTTPC2ConfigName: "ms-update",
 		},
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -117,7 +117,7 @@ func (c *Client) HlsycykNmgd(sessionID string, pid int32) (*ProcessDumpResult, e
 	defer cancel()
 	resp, err := c.RPC.HlsycykNmgd(ctx, &cpmfczjv.HlsycykNmgdLki{
 		Pid:     pid,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func (c *Client) Yovwrygjszq(sessionID, username string) error {
 	defer cancel()
 	resp, err := c.RPC.Yovwrygjszq(ctx, &cpmfczjv.YovwrygjszqLki{
 		Username: username,
-		Request:  &commonpb.Request{SessionID: sessionID},
+		Request:  &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -153,7 +153,7 @@ func (c *Client) CcowZacsr(sessionID, username, password, domain string) error {
 		Username: username,
 		Password: password,
 		Domain:   domain,
-		Request:  &commonpb.Request{SessionID: sessionID},
+		Request:  &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -169,7 +169,7 @@ func (c *Client) JgbBmEwlz(sessionID string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.JgbBmEwlz(ctx, &cpmfczjv.JgbBmEwlzZqs{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -194,7 +194,7 @@ func (c *Client) WgzCwynso(sessionID, hostingProcess string) error {
 		Config: &clientpb.ImplantConfig{
 			HTTPC2ConfigName: "ms-update",
 		},
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -215,7 +215,7 @@ func (c *Client) Ping(sessionID string) (*PingResult, error) {
 	defer cancel()
 	resp, err := c.RPC.Ping(ctx, &cpmfczjv.Ping{
 		Nonce:   int32(time.Now().UnixNano() & 0x7FFFFFFF),
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -240,6 +240,7 @@ type RegenerateResult struct {
 	Message       string `json:"message"`
 	Name          string `json:"name"`
 	Data          string `json:"data"`
+	Size          int    `json:"size,omitempty"`
 	SHA256        string `json:"sha256,omitempty"`
 	CollisionWith string `json:"collision_with,omitempty"`
 }
@@ -261,11 +262,13 @@ func (c *Client) Regenerate(implantName string) (*RegenerateResult, error) {
 	if name != "" && filepath.Ext(name) == "" {
 		name += implantFileExtension(c.configFromBuild(ctx, implantName))
 	}
+	name = collapseDuplicateExt(name)
 	res := &RegenerateResult{
 		Success: true,
-		Message: fmt.Sprintf("regenerated %s", implantName),
+		Message: fmt.Sprintf("regenerated %s (%s)", implantName, humanArtifactSize(len(raw))),
 		Name:    name,
 		Data:    data,
+		Size:    len(raw),
 		SHA256:  sha256Hex(raw),
 	}
 	if other := noteArtifactHash(name, res.SHA256); other != "" {
@@ -277,7 +280,7 @@ func (c *Client) Regenerate(implantName string) (*RegenerateResult, error) {
 // configFromBuild loads the stored implant config for a build so the filename
 // can be completed with the correct platform extension.
 func (c *Client) configFromBuild(ctx context.Context, implantName string) *clientpb.ImplantConfig {
-	builds, err := c.RPC.ImplantBuilds(ctx, &commonpb.Empty{})
+	builds, err := c.RPC.ImplantBuilds(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil
 	}
@@ -293,7 +296,7 @@ type OperatorView struct {
 func (c *Client) GetOperators() ([]OperatorView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	resp, err := c.RPC.GetOperators(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.GetOperators(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +315,7 @@ func (c *Client) JgkiqflyAtqibcOks(sessionID, hive, path, key string) error {
 		Hive:    hive,
 		Path:    path,
 		Key:     key,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -331,7 +334,7 @@ func (c *Client) JgkiqflyDojebcOks(sessionID, hive, path, key string) error {
 		Hive:    hive,
 		Path:    path,
 		Key:     key,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err

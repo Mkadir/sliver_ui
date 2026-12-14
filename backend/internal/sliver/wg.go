@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // WGTCPForwarderView is the JSON shape of a WireGuard TCP forwarder.
@@ -55,7 +55,7 @@ func wgSocksToView(s *cpmfczjv.MKQcawkYwtjez) WGSocksServerView {
 func (c *Client) GenerateWGClientConfig() (*WGClientConfigView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	resp, err := c.RPC.GenerateWGClientConfig(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.GenerateWGClientConfig(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (c *Client) GenerateWGClientConfig() (*WGClientConfigView, error) {
 func (c *Client) GenerateUniqueIP() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	resp, err := c.RPC.GenerateUniqueIP(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.GenerateUniqueIP(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return "", err
 	}
@@ -89,7 +89,7 @@ func (c *Client) WGForwarders(sessionID string) ([]WGTCPForwarderView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	resp, err := c.RPC.WGListForwarders(ctx, &cpmfczjv.MKTSVZgfokffkhsRec{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -111,7 +111,7 @@ func (c *Client) WGStartPortForward(sessionID string, localPort int32, remoteAdd
 	resp, err := c.RPC.WGStartPortForward(ctx, &cpmfczjv.MKPcrfTilwmrlMvonhBgy{
 		LocalPort:     localPort,
 		RemoteAddress: remoteAddress,
-		Request:       &commonpb.Request{SessionID: sessionID},
+		Request:       &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return WGTCPForwarderView{}, false, err
@@ -128,7 +128,7 @@ func (c *Client) WGStopPortForward(sessionID string, id int32) (WGTCPForwarderVi
 	defer cancel()
 	resp, err := c.RPC.WGStopPortForward(ctx, &cpmfczjv.MKPcrfTilwmrlMvqlHya{
 		ID:      id,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return WGTCPForwarderView{}, false, err
@@ -144,7 +144,7 @@ func (c *Client) MKQcawkYwtjezg(sessionID string) ([]WGSocksServerView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	resp, err := c.RPC.WGListSocksServers(ctx, &cpmfczjv.MKQcawkYwtjezgNkk{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -165,7 +165,7 @@ func (c *Client) WGStartSocks(sessionID string, port int32) (WGSocksServerView, 
 	defer cancel()
 	resp, err := c.RPC.WGStartSocks(ctx, &cpmfczjv.MKQcawkYnkfpFcq{
 		Port:    port,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return WGSocksServerView{}, false, err
@@ -182,7 +182,7 @@ func (c *Client) WGStopSocks(sessionID string, id int32) (WGSocksServerView, boo
 	defer cancel()
 	resp, err := c.RPC.WGStopSocks(ctx, &cpmfczjv.MKQcawkYnedLki{
 		ID:      id,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return WGSocksServerView{}, false, err

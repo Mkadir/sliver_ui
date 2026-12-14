@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // AliasDir is the directory where installed alias bundles are stored. The
@@ -310,7 +310,7 @@ func (c *Client) RunAlias(sessionID, name, args, process, arch, method, class st
 
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
-	request := &commonpb.Request{SessionID: sessionID}
+	request := &mmqembjv.Request{SessionID: sessionID}
 
 	output := ""
 	if manifest.IsAssembly {

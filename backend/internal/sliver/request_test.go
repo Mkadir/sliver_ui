@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 func TestImplantRequest_BeaconIsAsync(t *testing.T) {
@@ -28,7 +28,7 @@ func TestImplantRequest_Session(t *testing.T) {
 }
 
 func TestQueuedTask_OK(t *testing.T) {
-	got, err := queuedTask(&commonpb.Response{Async: true, TaskID: "t-1", BeaconID: "b-1"}, nil)
+	got, err := queuedTask(&mmqembjv.Response{Async: true, TaskID: "t-1", BeaconID: "b-1"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,13 +44,13 @@ func TestQueuedTask_Errors(t *testing.T) {
 	if _, err := queuedTask(nil, nil); err == nil {
 		t.Fatal("nil response should error")
 	}
-	if _, err := queuedTask(&commonpb.Response{Err: "denied"}, nil); err == nil || err.Error() != "denied" {
+	if _, err := queuedTask(&mmqembjv.Response{Err: "denied"}, nil); err == nil || err.Error() != "denied" {
 		t.Fatalf("want denied, got %v", err)
 	}
-	if _, err := queuedTask(&commonpb.Response{Async: false, TaskID: "t"}, nil); err == nil {
+	if _, err := queuedTask(&mmqembjv.Response{Async: false, TaskID: "t"}, nil); err == nil {
 		t.Fatal("non-async should error")
 	}
-	if _, err := queuedTask(&commonpb.Response{Async: true}, nil); err == nil {
+	if _, err := queuedTask(&mmqembjv.Response{Async: true}, nil); err == nil {
 		t.Fatal("missing task id should error")
 	}
 }

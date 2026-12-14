@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 const defaultEventRing = 500
@@ -132,7 +132,7 @@ func (h *EventHub) loop(ctx context.Context, c *Client) {
 		if ctx.Err() != nil {
 			return
 		}
-		stream, err := c.RPC.Events(ctx, &commonpb.Empty{})
+		stream, err := c.RPC.Events(ctx, &mmqembjv.Empty{})
 		if err != nil {
 			if ctx.Err() != nil {
 				return

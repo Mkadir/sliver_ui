@@ -124,6 +124,9 @@ export default function ListenersPage() {
           <div className="field">
             <label>{t('listeners.address')}</label>
             <input value={addr} onChange={(e) => setAddr(e.target.value)} />
+            <small className="muted">
+              {t('listeners.addressHint', { port })}
+            </small>
           </div>
           <div className="field">
             <label>{t('listeners.port')}</label>

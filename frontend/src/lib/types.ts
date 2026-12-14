@@ -57,9 +57,15 @@ export interface Event {
 export interface ServerInfo {
   version: string
   connected: boolean
+  /** Backend supervisor view: connected | reconnecting | disconnected. */
+  state?: 'connected' | 'reconnecting' | 'disconnected'
+  /** Re-dial attempts made by the backend supervisor while reconnecting. */
+  attempts?: number
   error?: string
   /** Non-loopback IPv4 addresses on the UI/teamserver host for implant C2. */
   callback_hosts?: string[]
+  /** Loader compilers on the UI host; absent = unknown (assume available). */
+  tools?: { go?: boolean; mingw?: boolean }
 }
 
 export interface OverviewCounts {
@@ -94,6 +100,8 @@ export interface ImplantConfig {
   limitDomainJoined: boolean
   transport: string
   http_c2_profile?: string
+  /** UI-only: blends a per-build profile when http_c2_profile is empty/default. */
+  auto_blend_preset?: string
   traffic_encoders_enabled?: boolean
   traffic_encoders?: string[]
   limit_hostname?: string
@@ -421,7 +429,11 @@ export interface GenerateResult {
   path?: string
   name?: string
   data?: string
+  /** Raw artifact size in bytes (base64 `data` is ~1.33x this). */
+  size?: number
   sha256?: string
+  /** Local manifest uniqueness warnings (reused name / duplicate bytes). */
+  manifest_warnings?: string[]
   collision_with?: string
   pending?: boolean
   build_id?: string
@@ -446,6 +458,10 @@ export interface DirView {
   Path: string
   Exists: boolean
   Files: FileEntry[]
+  /** Entries reported by the implant (may exceed Files.length when capped). */
+  Total?: number
+  /** True when the listing was capped; the UI offers "load all". */
+  Truncated?: boolean
 }
 
 export interface NetInterface {
@@ -639,6 +655,18 @@ export interface ImplantProfile {
   Config?: ImplantConfigView
 }
 
+/**
+ * Feature surface the running teamserver compiles into new implants
+ * (`GET /api/config/implant-profile`). The lite profile stubs out
+ * wasm/ssh/screenshot/assembly/extensions/tunnels/pivots, so the UI greys those
+ * surfaces out instead of letting the operator wait for a guaranteed error.
+ */
+export interface ImplantFeatureProfile {
+  profile: 'lite' | 'full'
+  trim: boolean
+  features: Record<string, boolean>
+}
+
 export interface ImplantConfigView {
   HTTPC2ConfigName?: string
   TrafficEncodersEnabled?: boolean
@@ -682,3 +710,83 @@ export interface Alias {
   IsReflective: boolean
 }
 
+
+// Donor report from POST /api/spoof/inspect (backend/internal/peinfo).
+export interface DonorReport {
+  is_pe: boolean
+  machine?: string
+  subsystem?: string
+  timestamp: number
+  sections: number
+  signed: boolean
+  cert_size?: number
+  version: {
+    found: boolean
+    company_name?: string
+    file_description?: string
+    product_name?: string
+    product_version?: string
+    file_version?: string
+    original_filename?: string
+    legal_copyright?: string
+    internal_name?: string
+  }
+  manifest: { present: boolean; requested_execution_level?: string; ui_access?: boolean }
+  icons: number
+  resource_types: string[]
+  resource_bytes: number
+  warnings: string[]
+  summary: string
+}
+
+// OPSEC scorecard (backend/internal/opsec).
+export interface OpsecFinding {
+  id: string
+  level: 'high' | 'warn' | 'info' | 'ok'
+  layer: number
+  message: string
+  fix?: string
+}
+
+export interface OpsecReport {
+  score: number
+  level: 'good' | 'fair' | 'poor'
+  findings: OpsecFinding[]
+  summary: string
+}
+
+// Local build record (backend/internal/manifest).
+export interface BuildManifestEntry {
+  time: string
+  name: string
+  sha256?: string
+  size?: number
+  os?: string
+  arch?: string
+  format?: string
+  c2?: string[]
+  interval?: number
+  jitter?: number
+  http_c2_profile?: string
+  trim_profile?: string
+  score?: number
+  level?: string
+  donor?: string
+}
+
+// Stage-0 delivery hardening (backend/internal/stage0).
+export interface Stage0Preset {
+  id: string
+  label: string
+  risk: 'low' | 'medium' | 'high'
+  layer: number
+  telemetry: string
+  asr?: string[]
+  notes?: string
+}
+
+export interface Stage0Report {
+  risk: 'low' | 'medium' | 'high'
+  findings: string[]
+  summary: string
+}

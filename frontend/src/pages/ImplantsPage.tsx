@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
-import { base64ToBytes, triggerDownload } from '../lib/binary'
+import { base64ToBytes, gzipBytes, gzName, triggerDownload } from '../lib/binary'
 import {
   c2TypeFromJob,
   defaultC2Port,
@@ -13,7 +13,21 @@ import {
 } from '../lib/c2'
 import { HTTP_C2_TEMPLATES, PREFERRED_HTTP_C2_PROFILE } from '../lib/httpC2Templates'
 import { implantHashes, rememberImplantHash, shortHash } from '../lib/artifactHash'
-import type { CompilerInfo, ExternalBuilder, ImplantBuild, ImplantConfig, ImplantProfile, Job, Session } from '../lib/types'
+import { stealthPreset } from '../lib/implantPresets'
+import { DONOR_PRESETS } from '../lib/donorPresets'
+import { formatBytes, implantSizes, rememberImplantSize } from '../lib/artifactSize'
+import type {
+  BuildManifestEntry,
+  CompilerInfo,
+  DonorReport,
+  ExternalBuilder,
+  ImplantBuild,
+  ImplantConfig,
+  ImplantProfile,
+  Job,
+  OpsecReport,
+  Session,
+} from '../lib/types'
 import C2JobStatus from '../components/C2JobStatus'
 import ConfirmDialog from '../components/common/ConfirmDialog'
 import { useToast } from '../components/common/Toast'
@@ -46,8 +60,19 @@ function listenerJobName(type: string): string {
   return type === 'wireguard' ? 'wg' : type
 }
 
-function defaultFormat(osName: string): string {
-  return osName === 'windows' ? 'shared' : 'exe'
+function defaultFormat(): string {
+  // EXE is the smallest first drop and needs no cgo/cross-compiler; operators
+  // pick `shared` explicitly when they want a DLL for Loaders/RDI.
+  return 'exe'
+}
+
+// Sliver stores the output format as an enum name (clientpb.OutputFormat);
+// the form uses short names.
+const FORMAT_FROM_SERVER: Record<string, string> = {
+  EXECUTABLE: 'exe',
+  SERVICE: 'service',
+  SHELLCODE: 'shellcode',
+  SHARED_LIB: 'shared',
 }
 
 function fileToBase64(file: File): Promise<string> {
@@ -73,7 +98,7 @@ export default function ImplantsPage() {
   const [name, setName] = useState('OneDriveUpdater')
   const [os, setOs] = useState('windows')
   const [arch, setArch] = useState('amd64')
-  const [format, setFormat] = useState('shared')
+  const [format, setFormat] = useState('exe')
   const [c2Type, setC2Type] = useState('mtls')
   const [c2Host, setC2Host] = useState('')
   const [c2Port, setC2Port] = useState('8888')
@@ -99,6 +124,20 @@ export default function ImplantsPage() {
   const [continueLoaders, setContinueLoaders] = useState<{ name: string } | null>(null)
   const [httpC2Profile, setHttpC2Profile] = useState(PREFERRED_HTTP_C2_PROFILE)
   const [httpC2Profiles, setHttpC2Profiles] = useState<string[]>([PREFERRED_HTTP_C2_PROFILE])
+  const [blendPreset, setBlendPreset] = useState('updater')
+  const [blendPresets, setBlendPresets] = useState<string[]>([])
+  const [blendSeed, setBlendSeed] = useState(() => Math.random().toString(16).slice(2, 10))
+  const [blendBusy, setBlendBusy] = useState(false)
+  const [blendSaving, setBlendSaving] = useState(false)
+  const [blendWarnings, setBlendWarnings] = useState<string[]>([])
+  const [blended, setBlended] = useState<{
+    config: unknown
+    name: string
+    ua: string
+    nonce: number
+    paths: string
+    ext: string
+  } | null>(null)
   const [trafficEncodersEnabled, setTrafficEncodersEnabled] = useState(false)
   const [trafficEncoders, setTrafficEncoders] = useState<string[]>([])
   const [selectedEncoders, setSelectedEncoders] = useState<string[]>([])
@@ -110,11 +149,18 @@ export default function ImplantsPage() {
   const [limitLocale, setLimitLocale] = useState('')
   const [externalBuilderName, setExternalBuilderName] = useState('')
   const [canaryDomains, setCanaryDomains] = useState('')
+  const [opsecReport, setOpsecReport] = useState<OpsecReport | null>(null)
+  const [manifestBuilds, setManifestBuilds] = useState<BuildManifestEntry[]>([])
   const [spoofBuildName, setSpoofBuildName] = useState('')
   const [spoofSource, setSpoofSource] = useState<File | null>(null)
   const [spoofIcon, setSpoofIcon] = useState<File | null>(null)
   const [spoofing, setSpoofing] = useState(false)
+  const [donor, setDonor] = useState<DonorReport | null>(null)
+  const [donorBusy, setDonorBusy] = useState(false)
+  const [spoofVary, setSpoofVary] = useState(true)
+  const [donorError, setDonorError] = useState('')
   const [hashes, setHashes] = useState<Record<string, string>>(() => implantHashes())
+  const [sizes, setSizes] = useState<Record<string, number>>(() => implantSizes())
   const [lastHash, setLastHash] = useState<{ name: string; sha256: string; collision?: string } | null>(null)
   const [extBuilders, setExtBuilders] = useState<ExternalBuilder[]>([])
   const [serviceNameHint, setServiceNameHint] = useState('OneDrive Updator Service')
@@ -144,6 +190,10 @@ export default function ImplantsPage() {
     } catch (e) {
       setError((e as Error).message)
     }
+    void api
+      .buildManifest(10)
+      .then((r) => setManifestBuilds(r.builds || []))
+      .catch(() => setManifestBuilds([]))
   }
 
   const loadProfiles = async () => {
@@ -185,6 +235,63 @@ export default function ImplantsPage() {
     const coll = rememberImplantHash(name, sha256) || collision
     setHashes(implantHashes())
     setLastHash({ name, sha256, collision: coll })
+  }
+
+  const recordSize = (name: string, bytes?: number) => {
+    if (!name || !bytes) return
+    rememberImplantSize(name, bytes)
+    setSizes(implantSizes())
+  }
+
+  const blendProfile = async () => {
+    setBlendBusy(true)
+    try {
+      const res = await api.blendC2Profile({ seed: blendSeed, preset: blendPreset })
+      setBlendPresets(res.presets)
+      setBlendWarnings(res.warnings)
+      const cfg = res.config as {
+        Name?: string
+        ImplantConfig?: {
+          UserAgent?: string
+          NonceQueryLength?: number
+          PathSegments?: { Value?: string }[]
+          Extensions?: string[]
+        }
+      }
+      const ic = cfg.ImplantConfig || {}
+      setBlended({
+        config: res.config,
+        name: cfg.Name || '',
+        ua: ic.UserAgent || '',
+        nonce: ic.NonceQueryLength || 0,
+        paths: (ic.PathSegments || [])
+          .map((s) => s.Value)
+          .filter(Boolean)
+          .join('/'),
+        ext: (ic.Extensions || []).join(' '),
+      })
+    } catch (e) {
+      setMessage(t('implants.failed', { msg: (e as Error).message }))
+    } finally {
+      setBlendBusy(false)
+    }
+  }
+
+  const saveBlendedProfile = async () => {
+    if (!blended) return
+    setBlendSaving(true)
+    try {
+      await api.saveHttpC2Profile(blended.config, false)
+      const res = await api.httpC2Profiles()
+      const names = (res.profiles || []).map((p) => p.name).filter(Boolean)
+      setHttpC2Profiles(names)
+      if (blended.name && names.includes(blended.name)) setHttpC2Profile(blended.name)
+      toast.push('success', t('implants.httpC2BlendSaved', { name: blended.name }))
+    } catch (e) {
+      setMessage(t('implants.failed', { msg: (e as Error).message }))
+    } finally {
+      setBlendSaving(false)
+    }
   }
 
   const loadOpsecOptions = async () => {
@@ -263,6 +370,55 @@ export default function ImplantsPage() {
     setC2Host(suggestedHost)
   }, [hostAuto, suggestedHost, c2Host])
 
+  // OPSEC scorecard for the current form state. Offline endpoint (pure logic),
+  // debounced so typing in the interval field does not spam it.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void api
+        .opsecScore({
+          protocols: [c2Type],
+          interval: Number(reconInterval) || 0,
+          jitter: Number(jitter) || 0,
+          beacon: isBeacon,
+          format,
+          debug,
+          evasion,
+          obfuscate,
+          replace_existing: replaceExisting,
+          http_c2_profile: httpC2Profile,
+          canary_domains: canaryDomains.split(/[,\s]+/).filter(Boolean).length,
+          limit_hostname: limitHostname,
+          limit_domain_joined: limitDomainJoined,
+          name,
+        })
+        .then(setOpsecReport)
+        .catch(() => setOpsecReport(null))
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [
+    c2Type,
+    reconInterval,
+    jitter,
+    isBeacon,
+    format,
+    debug,
+    evasion,
+    obfuscate,
+    replaceExisting,
+    httpC2Profile,
+    canaryDomains,
+    limitHostname,
+    limitDomainJoined,
+    name,
+  ])
+
+  const refreshManifest = () => {
+    void api
+      .buildManifest(10)
+      .then((r) => setManifestBuilds(r.builds || []))
+      .catch(() => setManifestBuilds([]))
+  }
+
   const currentOS = OS_ARCHES.find((o) => o.os === os)
   const formatOptions = FORMATS[os] || ['exe']
 
@@ -297,6 +453,7 @@ export default function ImplantsPage() {
     maxConnectionErrors: 1000,
     limitDomainJoined,
     http_c2_profile: httpC2Profile,
+    auto_blend_preset: httpC2Profile ? undefined : blendPreset,
     traffic_encoders_enabled: trafficEncodersEnabled,
     traffic_encoders: trafficEncodersEnabled ? selectedEncoders : [],
     limit_hostname: limitHostname || undefined,
@@ -370,7 +527,10 @@ export default function ImplantsPage() {
     setName(p.Name)
     if (cfg.OS) setOs(cfg.OS)
     if (cfg.Arch) setArch(cfg.Arch)
-    if (cfg.Format) setFormat(cfg.Format)
+    if (cfg.Format) {
+      const fmt = FORMAT_FROM_SERVER[cfg.Format.toUpperCase()]
+      if (fmt && (FORMATS[cfg.OS] || []).includes(fmt)) setFormat(fmt)
+    }
     const c2 = cfg.C2?.[0]
     if (c2?.URL) {
       const { proto, host, port } = parseC2Url(c2.URL)
@@ -394,9 +554,10 @@ export default function ImplantsPage() {
     setMessage(t('profiles.loaded', { name: p.Name }))
   }
 
+  // Only an explicit stock "default" profile is blocked; an empty selection now
+  // means "auto-blend per build" (backend blends + saves a seeded profile).
   const httpC2Blocked =
-    (c2Type === 'http' || c2Type === 'https') &&
-    (!httpC2Profile || httpC2Profile.toLowerCase() === 'default')
+    (c2Type === 'http' || c2Type === 'https') && httpC2Profile.toLowerCase() === 'default'
 
   const generate = async () => {
     if (httpC2Blocked) {
@@ -420,6 +581,13 @@ export default function ImplantsPage() {
           triggerDownload(res.name || name, base64ToBytes(res.data))
         }
         if (res.success) recordHash(res.name || name, res.sha256, res.collision_with)
+        if (res.success) recordSize(res.name || name, res.size)
+        if (res.success) refreshManifest()
+        if (res.success && res.manifest_warnings?.length) {
+          // Local uniqueness guard: same build name or identical bytes already
+          // exist on this UI host — say it out loud instead of silently reusing.
+          toast.push('info', res.manifest_warnings.join(' · '))
+        }
         if (res.success && (format === 'shared' || format === 'shellcode')) {
           setContinueLoaders({ name: res.name || name })
           setMessage(t('implants.generatedContinue', { msg: res.message }))
@@ -437,13 +605,29 @@ export default function ImplantsPage() {
     }
   }
 
-  const downloadBuild = async (b: ImplantBuild) => {
+  const downloadBuild = async (b: ImplantBuild, gz = false) => {
     setMessage('')
     try {
       const res = await api.regenerate(b.Name)
       if (res.data) {
-        triggerDownload(res.name || b.Name, base64ToBytes(res.data))
-        recordHash(res.name || b.Name, res.sha256, res.collision_with)
+        const name = res.name || b.Name
+        const bytes = base64ToBytes(res.data)
+        recordHash(name, res.sha256, res.collision_with)
+        recordSize(name, res.size)
+        if (gz) {
+          // Smaller first drop; the implant bytes are unchanged.
+          const packed = await gzipBytes(bytes)
+          triggerDownload(gzName(name), packed)
+          setMessage(
+            t('implants.downloadedGz', {
+              name: gzName(name),
+              size: formatBytes(packed.byteLength),
+              original: formatBytes(res.size || bytes.byteLength),
+            }),
+          )
+        } else {
+          triggerDownload(name, bytes)
+        }
       } else {
         setMessage(t('implants.failed', { msg: 'no file data returned' }))
       }
@@ -457,6 +641,7 @@ export default function ImplantsPage() {
     try {
       const res = await api.regenerate(b.Name)
       if (res.success) recordHash(res.name || b.Name, res.sha256, res.collision_with)
+      if (res.success) recordSize(res.name || b.Name, res.size)
       setMessage(
         res.success ? t('implants.regenerated', { name: b.Name }) : t('implants.failed', { msg: res.message }),
       )
@@ -484,12 +669,46 @@ export default function ImplantsPage() {
     (b) => (b.OS || b.ImplantConfig?.OS || '').toLowerCase() === 'windows',
   )
 
+  const inspectDonorFile = async (file: File | null) => {
+    setSpoofSource(file)
+    setDonor(null)
+    setDonorError('')
+    if (!file) return
+    setDonorBusy(true)
+    try {
+      const data_b64 = await fileToBase64(file)
+      setDonor(await api.inspectDonor({ data_b64 }))
+    } catch (e) {
+      setDonorError((e as Error).message)
+    } finally {
+      setDonorBusy(false)
+    }
+  }
+
+  const donorCloneable = !donor || donor.resource_types.length > 0
+
   const spoofApply = async () => {
     const target = spoofBuildName || windowsPeBuilds[0]?.Name || ''
     if (!target || !spoofSource) return
     setSpoofing(true)
     try {
-      const source_b64 = await fileToBase64(spoofSource)
+      let source_b64 = await fileToBase64(spoofSource)
+      if (spoofVary) {
+        // Same donor cloned onto two builds must not carry identical version
+        // numbers: rewrite the numeric tail in place (seeded by the build name).
+        const varied = await api.varyDonor({ data_b64: source_b64, seed: target })
+        source_b64 = varied.data_b64
+        if (varied.changes.length > 0) {
+          toast.push(
+            'info',
+            t('implants.spoofVaryDone', {
+              count: varied.changes.length,
+              from: varied.changes[0].old,
+              to: varied.changes[0].new,
+            }),
+          )
+        }
+      }
       const icon_b64 = spoofIcon ? await fileToBase64(spoofIcon) : undefined
       await api.spoofMetadata(target, {
         source_name: spoofSource.name,
@@ -593,6 +812,7 @@ export default function ImplantsPage() {
               <th>{t('implants.thOsArch')}</th>
               <th>{t('implants.thFormat')}</th>
               <th>{t('implants.thHash')}</th>
+              <th>{t('implants.thSize')}</th>
               <th>{t('implants.thC2')}</th>
               <th>{t('implants.thInterval')}</th>
               <th>{t('implants.thObfuscated')}</th>
@@ -602,7 +822,7 @@ export default function ImplantsPage() {
           <tbody>
             {builds.length === 0 && (
               <tr>
-                <td colSpan={8} className="empty">
+                <td colSpan={9} className="empty">
                   {t('implants.empty')}
                 </td>
               </tr>
@@ -619,6 +839,7 @@ export default function ImplantsPage() {
                 <td className="mono" title={hashes[b.Name] || ''}>
                   {hashes[b.Name] ? shortHash(hashes[b.Name]) : '—'}
                 </td>
+                <td className="mono">{formatBytes(sizes[b.Name])}</td>
                 <td>
                   {(b.ImplantConfig?.C2 || []).length === 0
                     ? '-'
@@ -638,6 +859,14 @@ export default function ImplantsPage() {
                   <div className="fs-actions">
                     <button type="button" className="btn sm" onClick={() => downloadBuild(b)}>
                       {t('implants.download')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      title={t('implants.downloadGzHint')}
+                      onClick={() => void downloadBuild(b, true)}
+                    >
+                      {t('implants.downloadGz')}
                     </button>
                     <button type="button" className="btn sm" onClick={() => regenerateBuild(b)}>
                       {t('implants.regenerate')}
@@ -664,6 +893,9 @@ export default function ImplantsPage() {
             ))}
           </tbody>
         </table>
+        <div className="form-hint" style={{ marginTop: 8 }}>
+          {t('implants.sizeHint')}
+        </div>
       </div>
 
       <div className="card">
@@ -682,11 +914,11 @@ export default function ImplantsPage() {
               value={os}
               onChange={(e) => {
                 const next = e.target.value
-                const prevDefault = defaultFormat(os)
+                const prevDefault = defaultFormat()
                 setOs(next)
                 setArch(OS_ARCHES.find((o) => o.os === next)?.arches[0] || 'amd64')
                 const formats = FORMATS[next] || ['exe']
-                const nextDefault = defaultFormat(next)
+                const nextDefault = defaultFormat()
                 let f = format
                 if (!formats.includes(f) || f === prevDefault) f = nextDefault
                 if (!formats.includes(f)) f = formats[0]
@@ -918,6 +1150,7 @@ export default function ImplantsPage() {
             <div className="field">
               <label>{t('implants.httpC2Profile')}</label>
               <select value={httpC2Profile} onChange={(e) => setHttpC2Profile(e.target.value)}>
+                <option value="">{t('implants.httpC2AutoBlend')}</option>
                 {httpC2Profiles.map((p) => (
                   <option key={p} value={p}>
                     {p}
@@ -928,6 +1161,74 @@ export default function ImplantsPage() {
                 <p className="warn-hint">{t('implants.httpC2DefaultBlocked')}</p>
               ) : (
                 <p className="muted">{t('implants.httpC2Hint')}</p>
+              )}
+            </div>
+          )}
+          {(c2Type === 'http' || c2Type === 'https') && (
+            <div className="field span-all">
+              <div className="card-title" style={{ marginTop: 4 }}>
+                {t('implants.httpC2BlendTitle')}
+              </div>
+              <div className="form-hint" style={{ marginBottom: 6 }}>
+                {t('implants.httpC2BlendHint')}
+              </div>
+              <div className="form-grid">
+                <div className="field">
+                  <label>{t('implants.httpC2BlendPreset')}</label>
+                  <select value={blendPreset} onChange={(e) => setBlendPreset(e.target.value)}>
+                    {(blendPresets.length ? blendPresets : ['updater'])?.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>{t('implants.httpC2BlendSeed')}</label>
+                  <input value={blendSeed} onChange={(e) => setBlendSeed(e.target.value)} />
+                </div>
+                <div className="field span-all form-actions">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => void blendProfile()}
+                    disabled={blendBusy}
+                  >
+                    {t('implants.httpC2BlendGenerate')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => void saveBlendedProfile()}
+                    disabled={!blended || blendSaving}
+                  >
+                    {t('implants.httpC2BlendSave')}
+                  </button>
+                </div>
+              </div>
+              {blended && (
+                <div className="form-hint" style={{ marginTop: 6 }}>
+                  <div>
+                    {t('implants.httpC2BlendSummary', {
+                      name: blended.name,
+                      nonce: blended.nonce,
+                      ua: blended.ua,
+                      paths: blended.paths,
+                      ext: blended.ext,
+                    })}
+                  </div>
+                  {blendWarnings.length > 0 ? (
+                    <ul style={{ margin: '4px 0 0 16px' }}>
+                      {blendWarnings.map((wr) => (
+                        <li key={wr} className="warn-hint">
+                          {wr}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div>{t('implants.httpC2BlendClean')}</div>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -1052,6 +1353,21 @@ export default function ImplantsPage() {
             >
               {generating ? t('implants.generating') : t('implants.generate')}
             </button>
+            <button
+              type="button"
+              className="btn"
+              title={t('implants.stealthHint')}
+              onClick={() => {
+                const preset = stealthPreset()
+                setObfuscate(preset.obfuscate)
+                setPolymorph(preset.polymorph)
+                setDebug(preset.debug)
+                setReconInterval(preset.interval)
+                setJitter(preset.jitter)
+              }}
+            >
+              {t('implants.stealthPreset')}
+            </button>
           </div>
         </div>
         {nameAlreadyUsed && !replaceExisting && (
@@ -1102,6 +1418,78 @@ export default function ImplantsPage() {
       </div>
 
       <div className="card">
+        <div className="card-title">{t('implants.opsecTitle')}</div>
+        {opsecReport ? (
+          <>
+            <div className="form-hint" style={{ marginBottom: 8 }}>
+              <span
+                className={`badge ${
+                  opsecReport.level === 'good' ? 'green' : opsecReport.level === 'fair' ? 'yellow' : 'red'
+                }`}
+              >
+                {opsecReport.score}/100
+              </span>{' '}
+              {opsecReport.summary}
+            </div>
+            <ul className="opsec-findings">
+              {opsecReport.findings.map((f) => (
+                <li key={f.id} className={`opsec-finding opsec-${f.level}`}>
+                  <span className="opsec-layer">L{f.layer}</span>
+                  <span>{f.message}</span>
+                  {f.fix && <span className="muted"> — {f.fix}</span>}
+                </li>
+              ))}
+            </ul>
+            <div className="form-hint" style={{ marginTop: 6 }}>
+              {t('implants.opsecDisclaimer')}
+            </div>
+          </>
+        ) : (
+          <div className="form-hint">{t('implants.opsecLoading')}</div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="card-title">{t('implants.manifestTitle')}</div>
+        <div className="form-hint" style={{ marginBottom: 8 }}>
+          {t('implants.manifestHint')}
+        </div>
+        {manifestBuilds.length === 0 ? (
+          <div className="form-hint">{t('implants.manifestEmpty')}</div>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>{t('implants.manifestName')}</th>
+                <th>{t('implants.manifestSha')}</th>
+                <th>{t('implants.manifestSize')}</th>
+                <th>{t('implants.manifestScore')}</th>
+                <th>{t('implants.manifestWhen')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {manifestBuilds.map((b, i) => (
+                <tr key={`${b.name}-${b.time}-${i}`}>
+                  <td>{b.name}</td>
+                  <td>
+                    <code>{b.sha256 ? b.sha256.slice(0, 12) : '—'}</code>
+                  </td>
+                  <td>{b.size ? formatBytes(b.size) : '—'}</td>
+                  <td>{b.score ? `${b.score} (${b.level})` : '—'}</td>
+                  <td className="muted">{b.time.replace('T', ' ').slice(0, 16)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <div className="form-actions" style={{ marginTop: 8 }}>
+          <button type="button" className="btn" onClick={refreshManifest}>
+            {t('common.refresh')}
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
         <div className="card-title">{t('implants.spoofTitle')}</div>
         <div className="form-hint" style={{ marginBottom: 10 }}>
           {t('implants.spoofHint')}
@@ -1123,23 +1511,117 @@ export default function ImplantsPage() {
                 ))}
               </select>
             </div>
-            <div className="field">
+            <div className="field span-all">
               <label>{t('implants.spoofSource')}</label>
-              <input type="file" onChange={(e) => setSpoofSource(e.target.files?.[0] || null)} />
+              <input
+                type="file"
+                onChange={(e) => void inspectDonorFile(e.target.files?.[0] || null)}
+              />
+              <div className="form-hint">{t('implants.spoofCopyHint')}</div>
+            </div>
+            {donorBusy && <div className="form-hint span-all">{t('implants.spoofInspecting')}</div>}
+            {donorError && <div className="form-hint span-all bad">{donorError}</div>}
+            {donor && (
+              <div className="span-all">
+                <div className="card-title" style={{ marginTop: 4 }}>
+                  {t('implants.spoofDonorTitle')}
+                </div>
+                <div className="form-hint" style={{ marginBottom: 6 }}>
+                  {donor.summary}
+                </div>
+                <table className="table table-compact">
+                  <tbody>
+                    <tr>
+                      <td>{t('implants.spoofCompany')}</td>
+                      <td>{donor.version.company_name || '—'}</td>
+                    </tr>
+                    <tr>
+                      <td>{t('implants.spoofDescription')}</td>
+                      <td>{donor.version.file_description || '—'}</td>
+                    </tr>
+                    <tr>
+                      <td>{t('implants.spoofVersion')}</td>
+                      <td>{donor.version.product_version || '—'}</td>
+                    </tr>
+                    <tr>
+                      <td>{t('implants.spoofOriginalName')}</td>
+                      <td>{donor.version.original_filename || '—'}</td>
+                    </tr>
+                    <tr>
+                      <td>{t('implants.spoofManifestLevel')}</td>
+                      <td>
+                        {donor.manifest.present
+                          ? donor.manifest.requested_execution_level || '—'
+                          : t('implants.spoofMissing')}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>{t('implants.spoofIcons')}</td>
+                      <td>{donor.icons}</td>
+                    </tr>
+                    <tr>
+                      <td>{t('implants.spoofSigned')}</td>
+                      <td>{donor.signed ? t('implants.spoofYes') : t('implants.spoofNo')}</td>
+                    </tr>
+                    <tr>
+                      <td>{t('implants.spoofResources')}</td>
+                      <td>{donor.resource_types.length ? donor.resource_types.join(', ') : '—'}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                {donor.warnings.length > 0 && (
+                  <>
+                    <div className="card-title" style={{ marginTop: 8 }}>
+                      {t('implants.spoofWarnings')}
+                    </div>
+                    <ul className="form-hint" style={{ margin: '4px 0 0 16px' }}>
+                      {donor.warnings.map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
+            <div className="field span-all">
+              <div className="card-title" style={{ marginTop: 4 }}>
+                {t('implants.spoofPresets')}
+              </div>
+              <div className="form-hint">{t('implants.spoofPresetHint')}</div>
+              <ul className="form-hint" style={{ margin: '4px 0 0 16px' }}>
+                {DONOR_PRESETS.map((p) => (
+                  <li key={p.path}>
+                    <code>{p.path}</code> — {p.why}
+                  </li>
+                ))}
+              </ul>
             </div>
             <div className="field">
               <label>{t('implants.spoofIcon')}</label>
               <input type="file" onChange={(e) => setSpoofIcon(e.target.files?.[0] || null)} />
+            </div>
+            <div className="field check">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={spoofVary}
+                  onChange={(e) => setSpoofVary(e.target.checked)}
+                />
+                {t('implants.spoofVary')}
+              </label>
             </div>
             <div className="field span-all form-actions">
               <button
                 type="button"
                 className="btn primary"
                 onClick={spoofApply}
-                disabled={spoofing || !spoofSource}
+                disabled={spoofing || !spoofSource || !donorCloneable}
               >
                 {t('implants.spoofApply')}
               </button>
+              {!donorCloneable && (
+                <span className="form-hint"> {t('implants.spoofNothingToClone')}</span>
+              )}
             </div>
           </div>
         )}

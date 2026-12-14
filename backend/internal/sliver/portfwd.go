@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 const (
@@ -176,7 +176,7 @@ func (pf *PortForward) handleConn(conn net.Conn) {
 		Protocol: tcpProtocol,
 		Host:     pf.Host,
 		TunnelID: tunnel.ID,
-		Request:  &commonpb.Request{SessionID: pf.SessionID},
+		Request:  &mmqembjv.Request{SessionID: pf.SessionID},
 	})
 	if err != nil {
 		tunnel.close()

@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // RegReadResult is the JSON shape of a registry read.
@@ -23,7 +23,7 @@ func (c *Client) JgkiqflyRomf(sessionID, hive, path, key string) (*RegReadResult
 		Hive:    hive,
 		Path:    path,
 		Key:     key,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -44,7 +44,7 @@ func (c *Client) JgkiqflyUtepk(sessionID, hive, path, key, value, valueType stri
 		Hive:    hive,
 		Path:    path,
 		Key:     key,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	}
 	switch valueType {
 	case "dword":
@@ -73,7 +73,7 @@ func (c *Client) RegistryListSubKeys(sessionID, hive, path string) ([]string, er
 	resp, err := c.RPC.RegistryListSubKeys(ctx, &cpmfczjv.JgkiqflyQypSkaRwmhBgy{
 		Hive:    hive,
 		Path:    path,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -96,7 +96,7 @@ func (c *Client) RegistryListValues(sessionID, hive, path string) ([]string, err
 	resp, err := c.RPC.RegistryListValues(ctx, &cpmfczjv.JgkiqflyVcepJyxueaBgy{
 		Hive:    hive,
 		Path:    path,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err

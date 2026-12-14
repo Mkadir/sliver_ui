@@ -8,6 +8,35 @@ import (
 	"testing"
 )
 
+func TestShellPathFor(t *testing.T) {
+	cases := []struct {
+		os     string
+		choice string
+		want   string
+	}{
+		{"windows", "", ""},
+		{"windows", "auto", ""},
+		{"windows", "cmd", `C:\Windows\System32\cmd.exe`},
+		{"windows", "cmd.exe", `C:\Windows\System32\cmd.exe`},
+		{"windows", "powershell", `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`},
+		{"windows", "PowerShell", `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`},
+		{"windows", "pwsh", `C:\Program Files\PowerShell\7\pwsh.exe`},
+		{"windows", "bash", ""},    // unix-only choice on Windows -> implant default
+		{"windows", "/bin/sh", ""}, // raw paths are not accepted
+		{"linux", "bash", "/bin/bash"},
+		{"linux", "sh", "/bin/sh"},
+		{"linux", "zsh", "/bin/zsh"},
+		{"linux", "powershell", ""},
+		{"darwin", "bash", "/bin/bash"},
+		{"", "cmd", ""},
+	}
+	for _, tc := range cases {
+		if got := shellPathFor(tc.os, tc.choice); got != tc.want {
+			t.Errorf("shellPathFor(%q, %q) = %q, want %q", tc.os, tc.choice, got, tc.want)
+		}
+	}
+}
+
 func TestTranslateBackspace(t *testing.T) {
 	tests := []struct {
 		name string

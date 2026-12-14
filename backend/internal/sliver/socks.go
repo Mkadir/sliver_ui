@@ -7,9 +7,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
-	"github.com/bishopfox/sliver/protobuf/rpcpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
+	"github.com/bishopfox/sliver/protobuf/rpcpb"
 )
 
 // SocksProxyView is the JSON shape of an active SOCKS5 proxy.
@@ -178,7 +178,7 @@ func (p *SocksProxy) handleConn(conn net.Conn) {
 
 	frame := &cpmfczjv.ImggqBsds{
 		TunnelID: socks.TunnelID,
-		Request:  &commonpb.Request{SessionID: p.SessionID},
+		Request:  &mmqembjv.Request{SessionID: p.SessionID},
 	}
 	if p.Username != "" {
 		frame.Username = p.Username
@@ -192,7 +192,7 @@ func (p *SocksProxy) handleConn(conn net.Conn) {
 		_ = p.stream.Send(&cpmfczjv.ImggqBsds{
 			TunnelID:  socks.TunnelID,
 			CloseConn: true,
-			Request:   &commonpb.Request{SessionID: p.SessionID},
+			Request:   &mmqembjv.Request{SessionID: p.SessionID},
 		})
 		conn.Close()
 	}()

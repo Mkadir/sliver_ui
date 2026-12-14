@@ -23,6 +23,42 @@ export function triggerDownload(name: string, bytes: ArrayBuffer | Uint8Array) {
   URL.revokeObjectURL(url)
 }
 
+/**
+ * Gzip an artifact for delivery (the implant itself is unchanged; only the drop
+ * is smaller). Uses the platform `CompressionStream` (Chrome/Edge 80+, Firefox
+ * 113+, Safari 16.4+); when unavailable the bytes are returned unchanged so the
+ * download still works.
+ */
+export async function gzipBytes(bytes: ArrayBuffer | Uint8Array): Promise<Uint8Array> {
+  const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+  const ctor = (globalThis as { CompressionStream?: typeof CompressionStream }).CompressionStream
+  // jsdom implements Blob without .stream(), so build the source stream directly.
+  if (typeof ctor !== 'function' || typeof ReadableStream !== 'function' || typeof Response !== 'function') {
+    return src
+  }
+  try {
+    // Copy so the stream never sees a SharedArrayBuffer-backed view.
+    const copy = new Uint8Array(src.byteLength)
+    copy.set(src)
+    const source = new ReadableStream<BufferSource>({
+      start(controller) {
+        controller.enqueue(copy)
+        controller.close()
+      },
+    })
+    const packed = source.pipeThrough(new ctor('gzip') as unknown as ReadableWritablePair<BufferSource, BufferSource>)
+    return new Uint8Array(await new Response(packed as ReadableStream<Uint8Array>).arrayBuffer())
+  } catch {
+    return src
+  }
+}
+
+/** `implant.exe` -> `implant.exe.gz` (idempotent). */
+export function gzName(name: string): string {
+  const base = name.split(/[\\/]/).pop() || name
+  return base.endsWith('.gz') ? base : `${base}.gz`
+}
+
 export function bytesToText(b64: string): string {
   try {
     const buf = base64ToBytes(b64)

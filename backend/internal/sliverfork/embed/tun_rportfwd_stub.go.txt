@@ -1,0 +1,49 @@
+package handlers
+
+/*
+	Sliver Implant Framework
+	Copyright (C) 2022  Bishop Fox
+
+	This program is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 3 of the License, or
+	(at your option) any later version.
+*/
+
+// sliverui "trim" build: reverse port forwarding is compiled out.
+//
+// Every handler answers with an error so the operator RPC fails cleanly instead
+// of hanging; the handler map is still returned (runner.go expects it).
+
+import (
+	"github.com/bishopfox/sliver/implant/sliver/transports"
+	"github.com/bishopfox/sliver/protobuf/commonpb"
+	pb "github.com/bishopfox/sliver/protobuf/sliverpb"
+	"google.golang.org/protobuf/proto"
+)
+
+const rportFwdDisabled = "reverse port forwarding is disabled in this implant build"
+
+func rportFwdListenersHandler(envelope *pb.Envelope, connection *transports.Connection) {
+	data, _ := proto.Marshal(&pb.JnsjtZotVcepktexm{Response: &commonpb.Response{Err: rportFwdDisabled}})
+	connection.Send <- &pb.Envelope{ID: envelope.ID, Data: data}
+}
+
+func rportFwdStartListenerHandler(envelope *pb.Envelope, connection *transports.Connection) {
+	data, _ := proto.Marshal(&pb.JnsjtZotVcepktex{Response: &commonpb.Response{Err: rportFwdDisabled}})
+	connection.Send <- &pb.Envelope{ID: envelope.ID, Data: data}
+}
+
+func rportFwdStopListenerHandler(envelope *pb.Envelope, connection *transports.Connection) {
+	data, _ := proto.Marshal(&pb.JnsjtZotVcepktex{Response: &commonpb.Response{Err: rportFwdDisabled}})
+	connection.Send <- &pb.Envelope{ID: envelope.ID, Data: data}
+}
+
+// GetRportFwdHandlers - Returns a map of reverse port forwarding handlers.
+func GetRportFwdHandlers() map[uint32]TunnelHandler {
+	return map[uint32]TunnelHandler{
+		pb.MsgRportFwdListenersReq:     rportFwdListenersHandler,
+		pb.MsgRportFwdStartListenerReq: rportFwdStartListenerHandler,
+		pb.MsgRportFwdStopListenerReq:  rportFwdStopListenerHandler,
+	}
+}

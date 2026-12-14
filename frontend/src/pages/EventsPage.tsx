@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, wsUrl } from '../lib/api'
+import { backoffDelay } from '../lib/reconnect'
 import type { Event } from '../lib/types'
 import DataTable, { type Column } from '../components/common/DataTable'
 import StatusBadge, { type StatusTone } from '../components/common/StatusBadge'
@@ -50,17 +51,37 @@ export default function EventsPage() {
   useEffect(() => {
     void load()
     let ws: WebSocket | null = null
-    try {
-      ws = new WebSocket(wsUrl('/ws/events'))
+    let stopped = false
+    let attempts = 0
+    let retry: number | undefined
+
+    // The backend restarts (or the network blips) close this socket. Re-open it
+    // with backoff instead of silently falling back to 8 s polling; the server
+    // sends a fresh snapshot on connect, so no events are lost in the UI.
+    const open = () => {
+      if (stopped) return
+      try {
+        ws = new WebSocket(wsUrl('/ws/events'))
+      } catch {
+        liveRef.current = false
+        setLive(false)
+        scheduleReconnect()
+        return
+      }
       ws.onopen = () => {
+        if (stopped) return
+        attempts = 0
         liveRef.current = true
         setLive(true)
       }
       ws.onclose = () => {
+        if (stopped) return
         liveRef.current = false
         setLive(false)
+        scheduleReconnect()
       }
       ws.onerror = () => {
+        // onclose follows; it schedules the retry.
         liveRef.current = false
         setLive(false)
       }
@@ -79,15 +100,23 @@ export default function EventsPage() {
           /* ignore malformed frames */
         }
       }
-    } catch {
-      liveRef.current = false
-      setLive(false)
     }
+
+    const scheduleReconnect = () => {
+      if (stopped) return
+      const delay = backoffDelay(attempts, 1000, 15000)
+      attempts += 1
+      retry = window.setTimeout(open, delay)
+    }
+
+    open()
     const timer = setInterval(() => {
       if (!liveRef.current) void load()
     }, 8000)
     return () => {
+      stopped = true
       clearInterval(timer)
+      if (retry !== undefined) window.clearTimeout(retry)
       if (ws) ws.close()
     }
   }, [])

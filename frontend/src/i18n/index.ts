@@ -18,4 +18,15 @@ i18n.use(initReactI18next).init({
   },
 })
 
+// Keep <html lang> in sync: index.html ships a static attribute, and screen
+// readers / browser translation prompts follow it after a language switch.
+const syncLang = (lng?: string) => {
+  const next = lng === 'zh' ? 'zh-CN' : 'en'
+  if (document.documentElement.lang !== next) {
+    document.documentElement.lang = next
+  }
+}
+syncLang(initial)
+i18n.on('languageChanged', syncLang)
+
 export default i18n

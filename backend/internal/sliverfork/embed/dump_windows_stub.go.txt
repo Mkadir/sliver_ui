@@ -1,0 +1,27 @@
+package procdump
+
+/*
+	sliverui "minimal" profile: process dumping is compiled out.
+
+	Replacing this file removes the minidump writer (and the vendored syscall /
+	evasion imports that only existed for the dump path) from every Windows
+	implant. The RPC handler keeps working and returns a clear error, so the
+	operator surface stays predictable instead of hanging.
+
+	The return type is spelled as an anonymous interface on purpose: the protobuf
+	family rename rewrites the exported interface name (ProcessDump) inside the
+	generated tree, and a stub must not depend on that per-seed name.
+*/
+
+import "errors"
+
+var errDumpDisabled = errors.New("process dump disabled in this implant build")
+
+type disabledDump struct{}
+
+func (d *disabledDump) Data() []byte { return nil }
+
+func dumpProcess(pid int32) (interface{ Data() []byte }, error) {
+	_ = pid
+	return &disabledDump{}, errDumpDisabled
+}

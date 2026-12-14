@@ -1,0 +1,12 @@
+diff --git a/server/generate/binaries.go b/server/generate/binaries.go
+--- a/server/generate/binaries.go
++++ b/server/generate/binaries.go
+@@ -919,6 +919,8 @@
+ 			return "", err
+ 		}
+ 		buildLog.Infof("Renamed imports (%d files updated)", importResult.FilesUpdated)
++		// sliverui: drop the branded module path from the hex descriptor.
++		rewriteDescriptorModule(sliverPkgDir, modResult.OldModule, modResult.NewModule)
+ 	}
+ 
+ 	return sliverPkgDir, nil

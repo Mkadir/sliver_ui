@@ -1,0 +1,92 @@
+# Local Docker stack for Sliver UI (UI only — bring your own teamserver).
+#
+#   cp .env.example .env          # set SLIVER_UI_USER / SLIVER_UI_PASS
+#   mkdir -p docker/sliver-client # put sliver-client *.json profiles here
+#   docker compose up -d --build  # http://localhost:8080
+#
+# The UI connects *out* to a Sliver gRPC teamserver (mtls://host:31337). Options:
+#   - teamserver on the Docker host  -> profile lhost must be reachable from the
+#     container: use host.docker.internal:31337 (extra_hosts is set below).
+#   - teamserver in another container -> use its service name as lhost.
+# The operator certificate is X.509-verified, so the profile must have been
+# generated with `--lhost` equal to the address the container dials.
+
+services:
+  sliver-ui:
+    image: ${SLIVER_UI_IMAGE:-sliver-ui:local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sliver-ui
+    restart: unless-stopped
+    ports:
+      - "${SLIVER_UI_PORT:-8080}:8080"
+    environment:
+      # Both empty = login disabled (lab only).
+      SLIVER_UI_USER: ${SLIVER_UI_USER:-}
+      SLIVER_UI_PASS: ${SLIVER_UI_PASS:-}
+      # Optional: sliver-client profile name to connect on startup.
+      SLIVER_PROFILE: ${SLIVER_PROFILE:-}
+      # Implant feature surface of the teamserver image (see docs/IMPLANT_SIZE.md):
+      # lite = trim profile (default), minimal = lite + no process dump / no
+      # debugger probe, minimal+ = minimal + no AMSI/ETW patch strings,
+      # full = upstream features. Must match SLIVER_TRIM below, otherwise the UI
+      # greys out working tabs (or vice versa).
+      SLIVER_IMPLANT_PROFILE: ${SLIVER_IMPLANT_PROFILE:-lite}
+      # Extra profile dirs (os.PathListSeparator separated).
+      SLIVER_CLIENT_CONFIGS: /configs
+    volumes:
+      # sliver-client *.json profiles (read-only; contains private keys).
+      - ${SLIVER_CONFIGS_DIR:-./docker/sliver-client}:/configs:ro
+      # operator store, extracted build hashes, sliver-ui.log
+      - sliver-ui-data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/ || exit 1"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  # Optional self-contained teamserver (patched sliver-server, built from source).
+  #   docker compose --profile teamserver up -d --build
+  # It writes ./docker/sliver-client/<operator>.json on first start; set
+  # SLIVER_PROFILE=<operator> in .env so the UI connects automatically.
+  sliver-teamserver:
+    profiles: ["teamserver"]
+    image: ${SLIVER_TEAMSERVER_IMAGE:-sliver-teamserver:local}
+    build:
+      context: .
+      dockerfile: Dockerfile.teamserver
+      args:
+        # lite (default, ~7.9 MB implants) | minimal | minimal+ | 0/full.
+        SLIVER_TRIM: ${SLIVER_TRIM:-lite}
+    container_name: sliver-teamserver
+    restart: unless-stopped
+    environment:
+      SLIVER_TEAMSERVER_LHOST: ${SLIVER_TEAMSERVER_LHOST:-sliver-teamserver}
+      SLIVER_TEAMSERVER_LPORT: ${SLIVER_TEAMSERVER_LPORT:-31337}
+      SLIVER_UI_OPERATOR: ${SLIVER_UI_OPERATOR:-sliverui}
+    volumes:
+      # Same host dir the UI mounts read-only: operator profiles live here.
+      - ${SLIVER_CONFIGS_DIR:-./docker/sliver-client}:/shared
+      # ~/.sliver: CA, sqlite DB, unpacked Go/zig toolchain (large on first run)
+      - sliver-server-data:/root/.sliver
+    ports:
+      # Bind address for the operator gRPC port. 127.0.0.1 = this host only
+      # (default, safest). Set SLIVER_TEAMSERVER_BIND=0.0.0.0 so implants, a
+      # sliver-client, or a second UI on the same LAN can dial <lan-ip>:31337.
+      - "${SLIVER_TEAMSERVER_BIND:-127.0.0.1}:${SLIVER_TEAMSERVER_PORT:-31337}:31337"
+      # Implant callback ports. A Sliver listener only answers while the job is
+      # running *and* only if its port is published here — a listener on 8888
+      # with just 31337 published is unreachable from other hosts. Compose cannot
+      # take a list from the environment, so this publishes one configurable
+      # range (host == container). Keep the listener inside that range, e.g.
+      #   POST /api/listeners {"type":"mtls","addr":"0.0.0.0","port":8888}
+      - "${SLIVER_LISTENER_BIND:-127.0.0.1}:${SLIVER_LISTENER_PORTS:-8888-8890}:${SLIVER_LISTENER_PORTS:-8888-8890}"
+
+volumes:
+  sliver-ui-data:
+  sliver-server-data:
+

@@ -121,9 +121,10 @@ func (c *Client) regenerateAsGenerate(name string, req *GenerateRequest) (map[st
 	}
 	out := map[string]any{
 		"success": true,
-		"message": fmt.Sprintf("external builder finished %s (%s/%s)", res.Name, req.OS, req.Arch),
+		"message": fmt.Sprintf("external builder finished %s (%s/%s, %s)", res.Name, req.OS, req.Arch, humanArtifactSize(res.Size)),
 		"name":    res.Name,
 		"data":    res.Data,
+		"size":    res.Size,
 	}
 	if res.SHA256 != "" {
 		out["sha256"] = res.SHA256

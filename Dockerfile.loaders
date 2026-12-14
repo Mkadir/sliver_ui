@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1.7
+
+# Loader-enabled UI image.
+#
+# The plain image (Dockerfile, ~38 MB, Alpine) has no compiler, so
+# Loaders → Build executable fails with "Go toolchain not found". This variant
+# adds the Go toolchain so the container itself can cross-compile loaders for
+# every target (Windows/macOS/Linux, any arch) with CGO off. +~240 MB.
+#
+#   docker build -t sliver-ui:loaders -f Dockerfile.loaders .
+#   SLIVER_UI_IMAGE=sliver-ui:loaders docker compose up -d --force-recreate sliver-ui
+#
+# MinGW (the .rdata section-packing stub) is still optional and not included;
+# without it the loader uses the Go engine, which needs no extra packages.
+
+ARG BASE=sliver-ui:local
+FROM ${BASE}
+
+USER root
+COPY --from=golang:1.25.6-bookworm /usr/local/go /usr/local/go
+ENV PATH=/usr/local/go/bin:$PATH \
+    GOROOT=/usr/local/go \
+    CGO_ENABLED=0 \
+    GOTOOLCHAIN=local \
+    GOCACHE=/home/sliverui/.cache/go-build \
+    GOFLAGS=-mod=mod
+# The toolchain and its build cache must be writable by the runtime user; /data
+# is a volume (and may be empty), so keep the cache under HOME instead.
+RUN mkdir -p /home/sliverui/.cache/go-build /home/sliverui/go \
+ && chown -R sliverui:sliverui /home/sliverui/.cache /home/sliverui/go
+USER sliverui
+
+# Fail the build early if the toolchain cannot run as the runtime user.
+RUN go version

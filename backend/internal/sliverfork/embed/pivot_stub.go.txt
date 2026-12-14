@@ -1,0 +1,54 @@
+package handlers
+
+/*
+	Sliver Implant Framework
+	Copyright (C) 2021  Bishop Fox
+
+	This program is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 3 of the License, or
+	(at your option) any later version.
+*/
+
+// sliverui "trim" build: pivot listeners (TCP / named pipe / peer) are compiled
+// out. Every request answers with an error so the operator RPC fails cleanly;
+// the peer-envelope handler is fire-and-forget and simply drops the envelope.
+
+import (
+	"github.com/bishopfox/sliver/implant/sliver/transports"
+	"github.com/bishopfox/sliver/protobuf/commonpb"
+	pb "github.com/bishopfox/sliver/protobuf/sliverpb"
+	"google.golang.org/protobuf/proto"
+)
+
+const pivotDisabled = "pivot listeners are disabled in this implant build"
+
+func pivotListenersHandler(envelope *pb.Envelope, connection *transports.Connection) {
+	data, _ := proto.Marshal(&pb.HkbctJaenolezg{Response: &commonpb.Response{Err: pivotDisabled}})
+	connection.Send <- &pb.Envelope{ID: envelope.ID, Data: data}
+}
+
+func pivotStartListenerHandler(envelope *pb.Envelope, connection *transports.Connection) {
+	data, _ := proto.Marshal(&pb.HkbctJaenolez{Response: &commonpb.Response{Err: pivotDisabled}})
+	connection.Send <- &pb.Envelope{ID: envelope.ID, Data: data}
+}
+
+func pivotStopListenerHandler(envelope *pb.Envelope, connection *transports.Connection) {
+	data, _ := proto.Marshal(&pb.HkbctJaenolez{Response: &commonpb.Response{Err: pivotDisabled}})
+	connection.Send <- &pb.Envelope{ID: envelope.ID, Data: data}
+}
+
+func pivotPeerEnvelopeHandler(envelope *pb.Envelope, connection *transports.Connection) {
+	_ = envelope
+	_ = connection
+}
+
+// GetPivotHandlers - Returns a map of pivot handlers.
+func GetPivotHandlers() map[uint32]TunnelHandler {
+	return map[uint32]TunnelHandler{
+		pb.MsgPivotListenersReq:     pivotListenersHandler,
+		pb.MsgPivotStartListenerReq: pivotStartListenerHandler,
+		pb.MsgPivotStopListenerReq:  pivotStopListenerHandler,
+		pb.MsgPivotPeerEnvelope:     pivotPeerEnvelopeHandler,
+	}
+}

@@ -34,6 +34,29 @@ type Options struct {
 	Noise   []byte
 	NameKey byte
 	BuildID string
+
+	// NoCompress disables payload deflate. Compression is on by default for the
+	// in-memory Windows paths (Go loader + MinGW overlay) so the first-drop EXE is
+	// ~3.2 MB instead of ~8.3 MB. The DLL-drop path always stores plain.
+	NoCompress bool
+
+	// EmbedMode selects how the MinGW C stub carries the payload:
+	//   ""/"section" (default) — .incbin into .rdata, no PE overlay, no EOF
+	//                            footer, no CreateFileW/ReadFile in the IAT;
+	//   "overlay"              — legacy: pad || XOR(payload) || len || magic
+	//                            appended after the last section.
+	// The DLL-drop path always uses the overlay (the DLL must live in the file).
+	EmbedMode string
+
+	// ForceGo builds the Windows payload with the Go loader even when MinGW is
+	// available (tests both engines; also useful when a stub compile misbehaves).
+	ForceGo bool
+
+	// Filled by Build (not API inputs): deflated+XOR'd bytes for embedding, the
+	// original length, and whether deflate was applied.
+	embedBlob  []byte
+	compressed bool
+	rawLen     int
 }
 
 // Result is the compiled binary plus the options it was built with.
@@ -48,6 +71,10 @@ type Result struct {
 	RDI         bool   `json:"rdi"`
 	PayloadSize int    `json:"payload_size"`
 	Engine      string `json:"engine"`
+	// Packing is how the MinGW stub carries the payload: "section" (.incbin in
+	// .rdata, no overlay) or "overlay" (legacy appended trailer). Empty for the
+	// Go engine, which embeds the blob as a byte slice.
+	Packing     string `json:"packing,omitempty"`
 	DllFilename string `json:"dll_filename,omitempty"`
 	DllDataB64  string `json:"dll_data_b64,omitempty"`
 	// Signed is set when an ephemeral Authenticode signature was applied.
@@ -87,6 +114,12 @@ func (o *Options) Normalize() error {
 	o.Persistence = strings.ToLower(strings.TrimSpace(o.Persistence))
 	if !persistAllowed(o.GOOS, o.Persistence) {
 		return fmt.Errorf("persistence %q is not valid for %s", o.Persistence, o.GOOS)
+	}
+	o.EmbedMode = strings.ToLower(strings.TrimSpace(o.EmbedMode))
+	switch o.EmbedMode {
+	case "", "section", "overlay":
+	default:
+		return fmt.Errorf("embed_mode %q is not supported (section, overlay)", o.EmbedMode)
 	}
 	o.Name = sanitizeIdent(o.Name, "payload")
 	o.PersistName = sanitizeIdent(o.PersistName, "RuntimeBroker")

@@ -5,6 +5,8 @@ export default {
     notConnected: '未连接',
     connecting: '连接中…',
     offline: '服务器不可达 — 请在设置中重新连接以恢复实时数据',
+    reconnectingShort: '正在重连 Sliver 服务器… 会话与信标会自动重连。',
+    reconnecting: '正在重连 Sliver 服务器…（第 {{attempts}} 次）。会话与信标会自动重连，无需操作。',
     language: '语言',
     workspace: '工作区',
     favorites: '收藏',
@@ -118,6 +120,7 @@ export default {
     connected: '已连接',
     disconnected: '未连接',
     connecting: '连接中',
+    reconnecting: '重连中',
     error: '错误',
   },
   dashboard: {
@@ -253,6 +256,7 @@ export default {
     queuePs: '排队 ps',
     queueLs: '排队 ls',
     queueScreenshot: '排队截图',
+    queueScreenshotDisabled: '轻量植入配置中已编译掉截图功能',
     taskQueued: '已排队任务 {{task}} — 等待下次回连',
     cancelTask: '取消',
     taskCanceled: '已取消任务 {{task}}',
@@ -334,6 +338,8 @@ export default {
     startTitle: '启动监听器',
     protocol: '协议',
     address: '地址',
+    addressHint:
+      '这是 teamserver 内部的绑定地址，保持 0.0.0.0。容器会把该端口发布到宿主机的局域网 IP 上；那个 IP 属于 implant 的 C2 地址（此处端口 {{port}}），不要填在这里。',
     port: '端口',
     enableTls: '启用 TLS',
     domain: '域名',
@@ -532,7 +538,7 @@ export default {
     empty: '暂无构建',
     genTitle: '生成植入体',
     opsecHint:
-      'Windows 默认 format=shared，再在加载器里磁盘 LoadLibrary（MEM_IMAGE）。HTTPS 需要非 default 的 HTTP C2 配置。混淆/规避仅为编译期选项。唯一哈希和 C 包装不是免杀。',
+      'Windows 默认 format=exe（首个落地文件最小）；只有在需要给加载器/RDI 提供 DLL 时才选 shared。即使不开混淆，构建也会 strip（-s -w）。混淆/garble 会吃内存和时间。HTTPS 需要非 default 的 HTTP C2 配置。唯一哈希和 C 包装不是免杀。',
     name: '名称',
     os: '系统',
     arch: '架构',
@@ -565,9 +571,37 @@ export default {
     polymorphHint:
       '唯一名称后缀 + 强制混淆/garble + shellcode Donut 熵 3 + 等长 branding 改写。小 VPS 上很重。不是免杀。',
     debug: '调试',
+    stealthPreset: '隐蔽预设',
+    stealthHint:
+      '符号混淆 + 每次生成多态、无调试符号、60 秒间隔 20% 抖动。约增加 0.7 MB 与 teamserver 内存；可去掉 YARA/strings 规则所依赖的 Go 符号表。',
     evasion: '规避',
     httpC2Profile: 'HTTP C2 配置',
     httpC2Hint: '库存 default 使用公开的 .woff/.js/.php 路径。请选 ms-update 或自定义配置。',
+    httpC2BlendTitle: '混合生成配置',
+    httpC2AutoBlend: '每个构建自动混合（推荐）',
+    httpC2BlendHint:
+      '按预设（更新/ CDN / API）和种子生成非库存配置。确定性：相同种子+预设=相同配置，可随时重新生成。',
+    httpC2BlendPreset: '伪装服务',
+    httpC2BlendSeed: '种子',
+    httpC2BlendGenerate: '生成',
+    httpC2BlendSave: '保存并选中',
+    httpC2BlendSummary:
+      '{{name}} — nonce {{nonce}} — 路径 /{{paths}} — 扩展名 {{ext}} — UA {{ua}}',
+    httpC2BlendClean: '无警告：此配置与公开的 Sliver 默认特征不同。',
+    httpC2BlendSaved: '已保存并选中配置 {{name}}',
+    opsecTitle: 'OPSEC 检查',
+    opsecLoading: '正在评估当前表单…',
+    opsecDisclaimer:
+      '这是针对最常见检测失误的清单（见 docs/EVASION_REALITY.md）。高分不等于隐身。',
+    manifestTitle: '构建清单（本机 UI）',
+    manifestHint:
+      '每次成功生成都会记录 SHA-256 与当时的评分，事件复盘时可回答“哪个构建去了哪台机器”。',
+    manifestEmpty: '暂无构建记录。',
+    manifestName: '名称',
+    manifestSha: 'SHA-256',
+    manifestSize: '大小',
+    manifestScore: 'OPSEC',
+    manifestWhen: '构建时间',
     httpC2DefaultBlocked:
       'HTTP/HTTPS 生成需要非 default 的 HTTP C2 配置。列表为空时请在 HTTP C2 页保存 ms-update。',
     trafficEncoders: '启用流量编码器',
@@ -586,6 +620,9 @@ export default {
     failed: '失败：{{msg}}',
     download: '下载',
     regenerate: '重新生成',
+    downloadGz: '下载 .gz',
+    downloadGzHint: '同一植入，gzip 压缩后下载（首次落地更小，解压后文件完全一致）。',
+    downloadedGz: '已下载 {{name}}（{{size}}，原始 {{original}}）',
     regenerated: '已重新生成 {{name}}',
     deleted: '已删除构建 {{name}}',
     confirmDelete: '删除构建',
@@ -611,6 +648,9 @@ export default {
     nameTakenHint:
       '已存在名为「{{name}}」的构建。请改名、勾选「覆盖同名」、删除旧行，或对该构建使用下载 / 重新生成。',
     thHash: 'SHA-256',
+    thSize: '大小',
+    sizeHint:
+      '大小 = teamserver 返回的原始产物字节数。传输（mtls/http/dns/wg）、格式（exe/service/shared/shellcode）和混淆都会改变它 —— 交付前先对比。',
     canaryDomains: '蜜标域名',
     canaryHint: '逗号分隔的 FQDN，生成时注册为 DNS 蜜标。外部 builder 无法设置蜜标。',
     lastHash: '{{name}} 的 SHA-256：{{hash}}',
@@ -636,6 +676,28 @@ export default {
     spoofDone: '已将捐赠元数据应用到 {{name}}',
     spoofWindowsOnly: '伪装元数据仅适用于 Windows PE 构建。',
     spoofPickBuild: 'Windows 构建',
+    spoofInspecting: '正在读取捐赠文件资源…',
+    spoofDonorTitle: '捐赠文件报告',
+    spoofCompany: '公司',
+    spoofDescription: '描述',
+    spoofVersion: '产品版本',
+    spoofOriginalName: '原始文件名',
+    spoofManifestLevel: '清单级别',
+    spoofIcons: '图标',
+    spoofSigned: 'Authenticode 表',
+    spoofResources: '资源',
+    spoofWarnings: '警告',
+    spoofMissing: '缺失',
+    spoofYes: '存在',
+    spoofNo: '无',
+    spoofNothingToClone: '此捐赠文件没有 .rsrc — 应用后不会改变任何内容。',
+    spoofCopyHint:
+      '从相同 Windows 版本的实验机复制文件（PowerShell：Copy-Item C:\\Windows\\System32\\MoUsoCoreWorker.exe C:\\lab\\donor.exe）。只克隆资源段，捐赠文件从不执行。',
+    spoofPresets: '推荐捐赠文件',
+    spoofVary: '每个构建变化版本号',
+    spoofVaryDone: '已原地重写 {{count}} 个版本字符串：{{from}} → {{to}}（长度不变，资源树不改）。',
+    spoofPresetHint:
+      '元数据看起来像更新程序的、签名的常规 Windows 二进制。未随包提供 — 请自行从目标系统版本复制。',
     formatWrapHintExe:
       '加载器包装需要 format=shellcode（Donut PIC）。这个 EXE 是成品植入体，不是包装输入。',
     formatWrapHintShellcode: '可送到加载器 → 生成 EXE。C2 必须匹配活动监听器。',
@@ -746,6 +808,9 @@ export default {
     wrapResult: '下载文件名：{{name}}',
     wrapCompileHint:
       '由 sliver-ui 主机编译。Windows amd64/386 需要 mingw-w64 gcc（apt install gcc-mingw-w64-x86-64）。其他目标需要 Go。缺少 mingw 返回 503。',
+    noToolchain:
+      '构建 loader 需要 UI 主机上的 Go 工具链，而当前实例没有（默认镜像不含编译器）。请用源码运行 UI（make dev → :5173），或使用带 Go 的镜像（make docker-build-loaders）。',
+    noToolchainHint: '此 UI 主机没有 Go 工具链 — 见上方说明。',
     runHint:
       '在匹配的 OS/架构上运行下载的文件。Windows 会等待约 2 秒（玩具模拟器 Sleep 跳过检测），需要 ≥2 GiB RAM，计算机名为 HAL9TH（MsMpEng 模拟器主机）时退出。隐藏控制台只藏窗口。会话植入体看 Sessions，信标看 Beacons。若没有回连，说明该构建的 C2 没有匹配监听器。',
     hideConsole: '隐藏控制台 / 转入后台',
@@ -762,7 +827,7 @@ export default {
     selectProfile: '选择配置…',
     stageUrl: '监听 URL',
     aesKey: 'AES 密钥（可选）',
-    aesKeyPh: '16 或 32 字符密钥',
+    aesKeyPh: '16 或 32 字符 ASCII 密钥（非十六进制）',
     aesIv: 'AES IV',
     compress: '压缩',
     compressNone: '无',
@@ -774,6 +839,30 @@ export default {
     needProfile: '请先选择植入配置',
     keysOnce: '立即复制密钥（仅显示一次）',
     keysOnceHint: '粘贴到自定义 stager。若 stage URL 暴露请轮换。',
+    stage0Title: 'Stage-0 模板',
+    stage0Hint:
+      '从上方监听器下载 stage-2 载荷、可选 AES 解密并在内存中执行的获取桩。按你填写的 URL/密钥即时生成，服务端不保存。',
+    stage0Warn:
+      '均为实验桩：PowerShell/C#/Go 的下载+执行形态与 msfvenom stager 都会被签名。收益是把数 MB 的植入体留在磁盘外——请先用 docs/DETECTION_LAB.md 量化差异再依赖。',
+    stage0Lang: '语言',
+    deliveryTitle: '投递检查',
+    deliveryHint:
+      '用哪个原语启动载荷、字节从哪里来、会产生什么遥测。按从最安静到最吵的顺序排列——这是清单，不是绕过。',
+    deliveryPrimitive: '原语',
+    deliveryDownload: '传输方式',
+    deliveryUnknown: '未知',
+    deliveryFromTemp: '从 %TEMP% / 下载目录启动',
+    deliveryStaged: '分阶段拉取（载荷不落盘）',
+    deliveryRisk: '风险',
+    deliveryTelemetry: '遥测',
+    stage0Url: 'Stage-2 URL',
+    stage0UrlHint:
+      'stage-2 blob 的托管位置（Sliver Website、nginx、CDN）。Sliver 1.7.3 的 TCP stage 监听器是裸 TCP；要让本桩用 HTTP GET，请用 Web 托管并配合 “.woff” 扩展名。',
+    stage0KeyHint:
+      'AES：Sliver 使用原始 ASCII 密钥（16/24/32 字符，非十六进制），并在 blob 前附加随机 16 字节 IV，因此桩会从载荷中读取 IV——上方的 IV 字段仅作参考。',
+    stage0Copy: '复制源码',
+    stage0Copied: '已复制 stage-0 源码',
+    stage0Download: '下载源码',
     guideTitle: '怎么做',
     guide: {
       wrap: '最常见：Implants → format=shellcode（C2 与活动监听器一致）→ 加载器 → 生成可执行文件 → 在实验室运行下载的二进制。',
@@ -886,11 +975,25 @@ export default {
     errorMsg: '\r\n[!] 连接错误。\r\n',
     shellWarn:
       'Windows 交互 shell 默认命令行是 powershell.exe -NoExit UTF-8（Microsoft 2022 狩猎规则）。交互 shell 特征高。格式/包装不会关闭这一层。',
+    shell: 'Shell',
+    shellAuto: '自动（植入体默认）',
+    shellCmd: 'cmd.exe',
+    shellPowershell: 'Windows PowerShell',
+    shellPwsh: 'PowerShell 7（pwsh）',
+    shellBash: 'bash',
+    shellSh: 'sh',
+    shellZsh: 'zsh',
+    shellHint:
+      '选择器只发送白名单内的 shell 路径（不接受任意路径）。选择会按目标系统记住；切换后终端会重新启动；目标上不存在的 shell 会回落到植入体默认值。',
   },
   detail: {
     title: '会话',
     back: '返回',
     openTerminal: '终端',
+    liteBanner:
+      '轻量植入配置：{{tabs}} 已从新植入中编译掉（对应标签已禁用）。需要这些功能请构建完整 teamserver 镜像。',
+    liteBannerHint:
+      '当前 teamserver 使用 SLIVER_TRIM=1 构建。完整构建产生的既有会话仍保留该功能，新植入不会。',
     notFound: '未找到会话',
     sessionInfo: '会话信息',
     sidebar: {
@@ -928,6 +1031,7 @@ export default {
       services: '服务',
       wasm: 'Wasm',
       rportfwd: '反向端口转发',
+      disabledLite: '轻量植入配置中已编译掉',
     },
     ping: 'Ping',
     pingOk: 'Ping 返回 {{nonce}}',
@@ -956,6 +1060,7 @@ export default {
     sshPrivKeyHint: '可选 base64 编码的 PEM 密钥',
     sshCommand: '命令',
     sshRun: '执行',
+    sshDisabled: '轻量植入配置中已编译掉 SSH 功能',
     extTitle: '扩展',
     extHint: '注册 Sliver 扩展压缩包 (tar.gz) 并调用其导出函数。',
     extName: '名称',
@@ -1044,6 +1149,13 @@ export default {
     recentsClear: '清除最近',
     recentsHint: '保存在本浏览器，按主机 UUID 分组。Backspace 返回上一级目录。',
     backspaceUp: 'Backspace',
+    searchPlaceholder: '按名称筛选…',
+    showing: '{{shown}} 项',
+    showingFiltered: '{{shown}} / {{total}} 项',
+    clearFilter: '清除筛选',
+    noMatches: '没有匹配 "{{query}}" 的项',
+    truncated: '只显示前 {{shown}} / {{total}} 项（服务端上限）。可用筛选缩小范围，或加载全部。',
+    loadAll: '加载全部 {{total}}',
   },
   processes: {
     refresh: '刷新',
@@ -1228,6 +1340,8 @@ export default {
   advanced: {
     title: '高级执行',
     mode: '模式',
+    assemblyLabel: '.NET 程序集',
+    extensionsDisabled: '轻量植入配置已编译掉 COFF/ELF 扩展加载。',
     sideloadLabel: 'Sideload DLL',
     spawnDllLabel: 'Spawn DLL',
     file: 'DLL 文件',

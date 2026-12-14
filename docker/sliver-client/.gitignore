@@ -1,0 +1,5 @@
+# Operator profiles mounted read-only at /configs in the container.
+# Everything here is ignored by git — these files contain private keys.
+*
+!.gitignore
+!.gitkeep

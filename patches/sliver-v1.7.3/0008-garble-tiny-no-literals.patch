@@ -1,0 +1,12 @@
+diff --git a/server/gogo/go.go b/server/gogo/go.go
+--- a/server/gogo/go.go
++++ b/server/gogo/go.go
+@@ -93,7 +93,7 @@
+ 		return nil, fmt.Errorf("%s", fmt.Sprintf("Invalid compiler target: %s", target))
+ 	}
+ 	garbleBinPath := filepath.Join(config.GOROOT, "bin", "garble")
+-	garbleFlags := []string{"-seed=random", "-literals", "-tiny"}
++	garbleFlags := []string{"-seed=random", "-tiny"} // sliverui: -literals adds decoder stubs
+ 	command = append(garbleFlags, command...)
+ 	cmd := exec.Command(garbleBinPath, command...)
+ 	cmd.Dir = cwd

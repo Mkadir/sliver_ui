@@ -55,7 +55,57 @@ var ProtoNeedles = []string{
 
 // Stock protobuf package path identifiers. Always these names (never collected
 // from a morphed tree) so re-apply is idempotent.
-var protoPkgNeedles = []string{"sliverpb", "dnspb"}
+//
+// commonpb is included because the generated code embeds the *Go type path*
+// ("github.com/bishopfox/sliver/protobuf/commonpb") as a string, which is a
+// high-signal YARA/branding artefact left in every implant (garble does not
+// remove it).
+var protoPkgNeedles = []string{"sliverpb", "dnspb", "commonpb"}
+
+// protoPkgNeedleSet is the membership test used when renaming package dirs.
+var protoPkgNeedleSet = func() map[string]bool {
+	m := make(map[string]bool, len(protoPkgNeedles))
+	for _, n := range protoPkgNeedles {
+		m[n] = true
+	}
+	return m
+}()
+
+// protoFileStem is the stock .proto file name (without extension) of the main
+// Sliver message set. protoc-gen-go derives identifiers from it
+// (file_<pkg>_sliver_proto_init, File_<pkg>_sliver_proto, …) and stores
+// "sliver.proto" inside the embedded descriptor, so the literal word "sliver"
+// survives in every implant even after the module and package renames.
+const protoFileStem = "sliver"
+
+// protoFileStemMorphed returns the same-length replacement stem.
+func protoFileStemMorphed(seed []byte) []byte {
+	return morphIdent([]byte(protoFileStem), seed)
+}
+
+// rewriteProtoFileRefs replaces the .proto file-name references derived from
+// protoFileStem: the generated identifier infix (_sliver_proto), the file names
+// in comments (sliver.proto) and the compiled artifact name (sliver.pb.go).
+// Every replacement is length-preserving because several of them also appear as
+// hex bytes inside the serialized FileDescriptorProto.
+func rewriteProtoFileRefs(src, seed []byte) ([]byte, map[string]int) {
+	stem := protoFileStemMorphed(seed)
+	if bytes.Equal(stem, []byte(protoFileStem)) {
+		return src, nil
+	}
+	hits := map[string]int{}
+	for _, pair := range [][2]string{
+		{protoFileStem + ".proto", string(stem) + ".proto"},
+		{protoFileStem + ".pb.go", string(stem) + ".pb.go"},
+		{"_" + protoFileStem + "_proto", "_" + string(stem) + "_proto"},
+	} {
+		if n := bytes.Count(src, []byte(pair[0])); n > 0 {
+			src = bytes.ReplaceAll(src, []byte(pair[0]), []byte(pair[1]))
+			hits[pair[0]] += n
+		}
+	}
+	return src, hits
+}
 
 var brandingLeft = []string{"BishopFox", "bishopfox"}
 
@@ -76,6 +126,25 @@ type Options struct {
 	ProtoSrc string
 	// Needles, when set, is the identifier list (stable across sliver + UI).
 	Needles []string
+	// SkipTrim keeps the upstream implant sources (full-feature teamserver).
+	// Without it the "lite" trim stubs are written into the checkout, which is
+	// what makes generated implants ~33% smaller.
+	SkipTrim bool
+	// TrimLevel selects the implant profile written into the checkout:
+	// "lite" (default), "minimal" (lite + no process dump / no anti-debug) or
+	// "full". Empty means "lite" unless SkipTrim is set.
+	TrimLevel string
+}
+
+// trimLevel resolves SkipTrim + TrimLevel into a profile name.
+func (o Options) trimLevel() string {
+	if o.SkipTrim {
+		return TrimFull
+	}
+	if strings.TrimSpace(o.TrimLevel) == "" {
+		return TrimLite
+	}
+	return NormalizeTrimLevel(o.TrimLevel)
 }
 
 // Report is the honest result of a fork rewrite.
@@ -224,6 +293,22 @@ func Apply(opts Options) (*Report, error) {
 			for k, v := range h {
 				fileHits[k] += v
 			}
+			// The .proto file name itself ("sliver.proto") survives as the
+			// file_<pkg>_sliver_proto_* identifier infix and inside the embedded
+			// descriptor, which keeps "sliver" in every implant. Rename it too
+			// (same length, so the descriptor stays valid).
+			next, h = rewriteProtoFileRefs(next, seed)
+			for k, v := range h {
+				fileHits[k] += v
+			}
+			if stem := protoFileStemMorphed(seed); !bytes.Equal(stem, []byte(protoFileStem)) {
+				neu := append(append([]byte{}, stem...), ".proto"...)
+				var c int
+				next, c = rewriteHexIdent(next, []byte(protoFileStem+".proto"), neu)
+				if c > 0 {
+					fileHits[protoFileStem+".proto_hex"] += c
+				}
+			}
 			for _, n := range protoPkgNeedles {
 				neu := morphIdent([]byte(n), seed)
 				if bytes.Equal([]byte(n), neu) {
@@ -270,7 +355,7 @@ func Apply(opts Options) (*Report, error) {
 		return nil, err
 	}
 	if opts.Generator {
-		gfiles, err := applyGeneratorPatches(root, opts.DryRun, rep.Hits)
+		gfiles, err := applyGeneratorPatches(root, opts.DryRun, opts.trimLevel(), opts.Seed, opts.ProtoPkg, rep.Hits)
 		if err != nil {
 			return nil, err
 		}
@@ -282,6 +367,11 @@ func Apply(opts Options) (*Report, error) {
 			return nil, err
 		}
 		changed = append(changed, dfiles...)
+		pfiles, err := renameProtoFiles(root, opts.Seed, opts.DryRun, rep.Hits)
+		if err != nil {
+			return nil, err
+		}
+		changed = append(changed, pfiles...)
 	}
 	sort.Strings(changed)
 	rep.Files = len(changed)
@@ -459,6 +549,70 @@ func hexLit(b []byte) string {
 	return strings.Join(parts, ", ")
 }
 
+// protoFileArtifacts are the generated file names that carry the stock stem.
+// Hand-written sources (e.g. sliver.go) are deliberately excluded: renaming them
+// buys nothing and makes the tree harder to reason about.
+var protoFileArtifacts = []string{
+	protoFileStem + ".proto",
+	protoFileStem + ".pb.go",
+	protoFileStem + "_grpc.pb.go",
+	protoFileStem + ".pb.validate.go",
+}
+
+// renameProtoFiles renames the generated protobuf sources whose file name carries
+// the stock stem (sliver.proto, sliver.pb.go, …). Their content is rewritten by
+// rewriteProtoFileRefs in the same pass, and the new name is the same length, so
+// nothing else has to move.
+func renameProtoFiles(root string, seed []byte, dry bool, hits map[string]int) ([]string, error) {
+	stem := string(protoFileStemMorphed(seed))
+	if stem == protoFileStem {
+		return nil, nil
+	}
+	targets := make(map[string]bool, len(protoFileArtifacts))
+	for _, name := range protoFileArtifacts {
+		targets[name] = true
+	}
+	var changed []string
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			name := d.Name()
+			if skipDirs[name] {
+				if name == "vendor" {
+					rel, relErr := filepath.Rel(root, path)
+					if relErr == nil && filepath.ToSlash(rel) != "vendor" {
+						return nil
+					}
+				}
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		name := d.Name()
+		if !targets[name] {
+			return nil
+		}
+		rel, relErr := filepath.Rel(root, path)
+		if relErr != nil || strings.Contains(filepath.ToSlash(rel), "implant_clean") {
+			return nil
+		}
+		dest := filepath.Join(filepath.Dir(path), stem+strings.TrimPrefix(name, protoFileStem))
+		hits["file:"+name]++
+		changed = append(changed, filepath.ToSlash(rel))
+		if dry {
+			return nil
+		}
+		return os.Rename(path, dest)
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(changed)
+	return changed, nil
+}
+
 // rewriteHexIdent replaces 0xHH, 0xHH, ... encodings of old (FileDescriptor
 // rawDesc in generated pb.go) with neu. Whitespace/newlines between bytes allowed.
 func rewriteHexIdent(src, old, neu []byte) ([]byte, int) {
@@ -513,7 +667,7 @@ func renameProtoPkgDirs(root string, mapping map[string]string, dry bool, hits m
 			}
 			return filepath.SkipDir
 		}
-		if name != "sliverpb" && name != "dnspb" {
+		if !protoPkgNeedleSet[name] {
 			return nil
 		}
 		neu := mapping[name]
@@ -544,11 +698,72 @@ func renameProtoPkgDirs(root string, mapping map[string]string, dry bool, hits m
 		if dry {
 			continue
 		}
-		if err := os.Rename(path, dest); err != nil {
+		if err := renameDir(path, dest); err != nil {
 			return changed, err
 		}
 	}
 	return changed, nil
+}
+
+// renameDir renames src to dst.
+//
+// A plain os.Rename fails with EXDEV ("invalid cross-device link") for a
+// directory that still lives in a lower filesystem layer — exactly what happens
+// when sliverpatch runs in a later Docker build step (overlayfs/fuse-overlayfs
+// cannot redirect a lower-layer directory rename). Fall back to copy + remove so
+// container builds and other layered mounts work.
+func renameDir(src, dst string) error {
+	renameErr := os.Rename(src, dst)
+	if renameErr == nil {
+		return nil
+	}
+	if err := os.RemoveAll(dst); err != nil {
+		return renameErr
+	}
+	if err := copyTree(src, dst); err != nil {
+		_ = os.RemoveAll(dst)
+		return renameErr
+	}
+	return os.RemoveAll(src)
+}
+
+// copyTree copies a directory tree, preserving permission bits and symlinks.
+func copyTree(src, dst string) error {
+	return filepath.Walk(src, func(path string, info fs.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		switch {
+		case info.IsDir():
+			return os.MkdirAll(target, info.Mode().Perm())
+		case info.Mode()&os.ModeSymlink != 0:
+			link, linkErr := os.Readlink(path)
+			if linkErr != nil {
+				return linkErr
+			}
+			if symErr := os.Symlink(link, target); symErr != nil {
+				// Symlink creation can be denied (e.g. unprivileged Windows);
+				// fall back to a regular copy of the target contents.
+				data, readErr := os.ReadFile(path)
+				if readErr != nil {
+					return readErr
+				}
+				return os.WriteFile(target, data, 0o644)
+			}
+			return nil
+		default:
+			data, readErr := os.ReadFile(path)
+			if readErr != nil {
+				return readErr
+			}
+			return os.WriteFile(target, data, info.Mode().Perm())
+		}
+	})
 }
 
 var protoDecl = regexp.MustCompile(`(?m)^[ \t]*(message|enum|rpc)\s+([A-Za-z_][A-Za-z0-9_]{7,})`)

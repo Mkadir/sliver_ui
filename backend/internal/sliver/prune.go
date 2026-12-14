@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // PruneBeacons removes beacons that have not checked in for the given number
@@ -14,7 +14,7 @@ import (
 func (c *Client) PruneBeacons(days int) (int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	beacons, err := c.RPC.GetBeacons(ctx, &commonpb.Empty{})
+	beacons, err := c.RPC.GetBeacons(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return 0, err
 	}
@@ -42,7 +42,7 @@ func (c *Client) PruneBeacons(days int) (int, error) {
 func (c *Client) PruneSessions() (int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	sessions, err := c.RPC.GetSessions(ctx, &commonpb.Empty{})
+	sessions, err := c.RPC.GetSessions(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return 0, err
 	}

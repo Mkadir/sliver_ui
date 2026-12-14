@@ -1,0 +1,24 @@
+# Only what the image actually builds from.
+.git
+.github
+/third_party
+/docs
+*.png
+*.log
+/sliver-ui
+/sliver-server
+/sliver-client
+/dist
+.env
+.env.*
+
+# host deps / artifacts
+frontend/node_modules
+frontend/dist
+backend/vendor
+backend/web/dist
+
+# never ship operator configs (private keys) into the build context
+docker/sliver-client/*
+!docker/sliver-client/.gitkeep
+!docker/sliver-client/.gitignore

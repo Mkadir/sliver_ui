@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // Msf generates an MSF payload and executes it on the session.
@@ -19,7 +19,7 @@ func (c *Client) Msf(sessionID, payload, lhost string, lport uint32, encoder str
 		LPort:      lport,
 		Encoder:    encoder,
 		Iterations: iterations,
-		Request:    &commonpb.Request{SessionID: sessionID},
+		Request:    &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -41,7 +41,7 @@ func (c *Client) MsfRemote(sessionID, payload, lhost string, lport uint32, encod
 		Encoder:    encoder,
 		Iterations: iterations,
 		PID:        pid,
-		Request:    &commonpb.Request{SessionID: sessionID},
+		Request:    &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err

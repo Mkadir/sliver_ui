@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // ExternalBuilderView is a remote sliver-server builder station
@@ -23,7 +23,7 @@ type ExternalBuilderView struct {
 func (c *Client) ExternalBuilders() ([]ExternalBuilderView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	resp, err := c.RPC.Builders(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.Builders(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}

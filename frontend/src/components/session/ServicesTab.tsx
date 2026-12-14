@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../lib/api'
 import type { CallExtensionResult, SSHCommandResult } from '../../lib/types'
+import { featureEnabled, useImplantProfile } from '../../lib/useImplantProfile'
 
 function toBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -17,6 +18,8 @@ function toBase64(file: File): Promise<string> {
 
 export default function ServicesTab({ sessionId, os }: { sessionId: string; os: string }) {
   const { t } = useTranslation()
+  const profile = useImplantProfile()
+  const sshEnabled = featureEnabled(profile, 'ssh')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -253,11 +256,18 @@ export default function ServicesTab({ sessionId, os }: { sessionId: string; os: 
             <input value={sshCmd} onChange={(e) => setSshCmd(e.target.value)} placeholder="whoami && uname -a" />
           </div>
           <div className="field" style={{ justifyContent: 'flex-end' }}>
-            <button type="button" className="btn primary" onClick={runSsh} disabled={busy || !sshHost || !sshCmd}>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={runSsh}
+              disabled={busy || !sshHost || !sshCmd || !sshEnabled}
+              title={sshEnabled ? undefined : t('services.sshDisabled')}
+            >
               {busy ? t('common.working') : t('services.sshRun')}
             </button>
           </div>
         </div>
+        {!sshEnabled && <div className="form-hint">{t('services.sshDisabled')}</div>}
         {sshResult && (
           <div className="exec-output">
             <div className="exec-output-header">

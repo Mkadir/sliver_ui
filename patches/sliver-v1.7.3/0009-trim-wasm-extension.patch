@@ -1,0 +1,136 @@
+diff --git a/implant/sliver/extension/wasm.go b/implant/sliver/extension/wasm.go
+--- a/implant/sliver/extension/wasm.go
++++ b/implant/sliver/extension/wasm.go
+@@ -20,20 +20,20 @@
+ 	along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+ 
++// sliverui "trim" build: Wasm extension support is compiled out.
++//
++// Upstream links the wazero interpreter (megabytes) into *every* implant, even
++// though most operators never execute Wasm extensions. This stub keeps the
++// package API (so the handler/RPC surface still compiles) but returns an error;
++// the linker then drops wazero and its wasi imports from the binary.
++//
++// Detection note: this removes a large, heavily-signatured dependency
++// (wazero / wasi_snapshot_preview1 symbols and strings). It is not packing or
++// obfuscation, so the implant looks *less* like stock Sliver, not more.
++
+ import (
+-	"context"
+-	"fmt"
++	"errors"
+ 	"io"
+-	"sync"
+-
+-	// {{if .Config.Debug}}
+-	"log"
+-	// {{end}}
+-
+-	"github.com/tetratelabs/wazero"
+-	"github.com/tetratelabs/wazero/api"
+-	wasi "github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+-	"github.com/tetratelabs/wazero/sys"
+ )
+ 
+ type wasmPipe struct {
+@@ -41,94 +41,23 @@
+ 	Writer *io.PipeWriter
+ }
+ 
+-// WasmExtension - Wasm extension
+ type WasmExtension struct {
+ 	Name string
+-	ctx  context.Context
+-	lock sync.Mutex
+ 
+-	mod     wazero.CompiledModule
+-	config  wazero.ModuleConfig
+-	runtime wazero.Runtime
+-	closer  api.Closer
+-
+ 	Stdin  *wasmPipe
+ 	Stdout *wasmPipe
+ 	Stderr *wasmPipe
+ }
+ 
+-// IsExecuting - Check if the Wasm module runtime is currently executing
+-func (w *WasmExtension) IsExecuting() bool {
+-	return w.lock.TryLock()
+-}
++func (w *WasmExtension) IsExecuting() bool { return false }
+ 
+-// Execute - Execute the Wasm module with arguments, blocks during execution, returns errors
+ func (w *WasmExtension) Execute(args []string) (uint32, error) {
+-	w.lock.Lock()
+-	defer w.lock.Unlock()
+-
+-	// {{if .Config.Debug}}
+-	log.Printf("[wasm ext] '%s' execute with args: %s", w.Name, args)
+-	// {{end}}
+-
+-	args = append([]string{"wasi"}, args...)
+-	conf := w.config.WithArgs(args...)
+-	if _, err := w.runtime.InstantiateModule(w.ctx, w.mod, conf); err != nil {
+-		// Note: Most compilers do not exit the module after running "_start",
+-		// unless there was an error. This allows you to call exported functions.
+-		if exitErr, ok := err.(*sys.ExitError); ok && exitErr.ExitCode() != 0 {
+-			fmt.Fprintf(w.Stderr.Writer, "exit_code: %d\n", exitErr.ExitCode())
+-			// {{if .Config.Debug}}
+-			log.Printf("[wasm ext] '%s' exited with non-zero code: %d", w.Name, exitErr.ExitCode())
+-			// {{end}}
+-			return exitErr.ExitCode(), nil
+-		} else if !ok {
+-			// {{if .Config.Debug}}
+-			log.Printf("[wasm ext] '%s' exited with error: %s", w.Name, err.Error())
+-			// {{end}}
+-			return 0, err
+-		}
+-	}
+-	return 0, nil
++	return 0, errors.New("wasm extensions are disabled in this implant build")
+ }
+ 
+-// Close - Close the Wasm module
+-func (w *WasmExtension) Close() error {
+-	w.Stdin.Reader.Close()
+-	w.Stdout.Reader.Close()
+-	w.Stderr.Reader.Close()
+-	return w.closer.Close(w.ctx)
+-}
++func (w *WasmExtension) Close() error { return nil }
+ 
+-// NewWasmExtension - Create a new Wasm extension
++// NewWasmExtension is unavailable in trimmed builds.
+ func NewWasmExtension(name string, wasm []byte, memFS map[string][]byte) (*WasmExtension, error) {
+-	stdinReader, stdinWriter := io.Pipe()
+-	stdoutReader, stdoutWriter := io.Pipe()
+-	stderrReader, stderrWriter := io.Pipe()
+-	wasmExt := &WasmExtension{
+-		Name: name,
+-		ctx:  context.Background(),
+-		lock: sync.Mutex{},
+-
+-		Stdin:  &wasmPipe{Reader: stdinReader, Writer: stdinWriter},
+-		Stdout: &wasmPipe{Reader: stdoutReader, Writer: stdoutWriter},
+-		Stderr: &wasmPipe{Reader: stderrReader, Writer: stderrWriter},
+-	}
+-	wasmExt.runtime = wazero.NewRuntime(wasmExt.ctx)
+-	wasmExt.config = wazero.NewModuleConfig().
+-		WithStdin(wasmExt.Stdin.Reader).
+-		WithStdout(wasmExt.Stdout.Writer).
+-		WithStderr(wasmExt.Stderr.Writer).
+-		WithFS(makeWasmMemFS(memFS))
+-
+-	var err error
+-	wasmExt.closer, err = wasi.Instantiate(wasmExt.ctx, wasmExt.runtime)
+-	if err != nil {
+-		return nil, err
+-	}
+-	wasmExt.mod, err = wasmExt.runtime.CompileModule(wasmExt.ctx, wasm)
+-	if err != nil {
+-		return nil, err
+-	}
+-	return wasmExt, nil
++	return nil, errors.New("wasm extensions are disabled in this implant build")
+ }

@@ -1,0 +1,30 @@
+package tunnel_handlers
+
+/*
+	Sliver Implant Framework
+	Copyright (C) 2022  Bishop Fox
+
+	This program is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 3 of the License, or
+	(at your option) any later version.
+*/
+
+// sliverui "trim" build: the SOCKS5 server is compiled out.
+//
+// Upstream links a SOCKS5 server implementation into every implant so operators
+// can proxy through the session. The tunnel handler stays (the map in tun.go
+// still references it) but never opens a listener, so proxy connections fail
+// immediately instead of hanging: SOCKS start is a tunnel-open RPC, it has no
+// implant reply to wait for.
+
+import (
+	"github.com/bishopfox/sliver/implant/sliver/transports"
+	"github.com/bishopfox/sliver/protobuf/sliverpb"
+)
+
+// SocksReqHandler - SOCKS5 is unavailable in trimmed builds (no-op).
+func SocksReqHandler(envelope *sliverpb.Envelope, connection *transports.Connection) {
+	_ = envelope
+	_ = connection
+}

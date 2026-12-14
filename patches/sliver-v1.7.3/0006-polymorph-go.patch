@@ -1,14 +1,18 @@
 diff --git a/server/generate/polymorph.go b/server/generate/polymorph.go
 new file mode 100644
-index 0000000..3888a97
 --- /dev/null
 +++ b/server/generate/polymorph.go
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,132 @@
 +package generate
 +
 +import (
 +	"crypto/rand"
 +	"fmt"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"regexp"
++	"strings"
 +
 +	"github.com/bishopfox/sliver/protobuf/clientpb"
 +	"golang.org/x/mod/module"
@@ -16,18 +20,25 @@ index 0000000..3888a97
 +
 +const exportAlphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 +
-+// PolymorphConfig mutates a generate request so each implant compile is a
-+// different shape: garble on, unique Go module path, unique shared-lib export.
++// stockModulePath is the module path every implant source is authored with.
++const stockModulePath = "github.com/bishopfox/sliver"
++
++// PolymorphConfig mutates a generate request so each implant compile has a
++// different shape: unique Go module path and a unique shared-lib export.
 +// Protobuf RPC names are unchanged (wire protocol).
++//
++// It deliberately does NOT enable ObfuscateSymbols/garble: garble "-literals"
++// grows the binary and garble needs far more RAM (it OOMs on ~1GB hosts), so
++// symbol obfuscation stays an explicit operator choice in the UI.
 +func PolymorphConfig(config *clientpb.ImplantConfig) {
 +	if config == nil {
 +		return
 +	}
-+	if !config.Debug {
-+		config.ObfuscateSymbols = true
-+	}
 +	if config.GoPackage == "" {
-+		pkg := fmt.Sprintf("github.com/%s/%s", randomIdent(8), randomIdent(8))
++		// Byte-for-byte the same length as stockModulePath (26): the module path
++		// also lives inside the hex-encoded FileDescriptorProto, where the length
++		// prefix cannot change without corrupting the descriptor.
++		pkg := fmt.Sprintf("github.com/%s/%s", randomIdent(8), randomIdent(7))
 +		if err := module.CheckPath(pkg); err == nil {
 +			config.GoPackage = pkg
 +		}
@@ -35,6 +46,73 @@ index 0000000..3888a97
 +	if len(config.Exports) == 0 || (len(config.Exports) == 1 && config.Exports[0] == "StartW") {
 +		config.Exports = []string{randomIdent(8)}
 +	}
++}
++
++// rewriteDescriptorModule replaces the stock module path that is still embedded
++// in generated *.pb.go files as a hex-encoded FileDescriptorProto option
++// ("github.com/bishopfox/sliver/protobuf/<pkg>"). RenameModule/RenameImport are
++// AST based and never touch those byte arrays, which leaves "bishopfox/sliver"
++// in every implant no matter what the module is called.
++func rewriteDescriptorModule(root, oldMod, newMod string) {
++	if root == "" || oldMod == "" || newMod == "" || oldMod == newMod {
++		return
++	}
++	if len(oldMod) != len(newMod) {
++		buildLog.Warnf("Descriptor rewrite skipped: %s and %s differ in length", oldMod, newMod)
++		return
++	}
++	re, err := regexp.Compile(hexSequence([]byte(oldMod)))
++	if err != nil {
++		buildLog.Warnf("Descriptor rewrite skipped: %v", err)
++		return
++	}
++	repl := []byte(hexLiteral([]byte(newMod)))
++	rewritten := 0
++	_ = filepath.WalkDir(root, func(p string, entry fs.DirEntry, oneErr error) error {
++		if oneErr != nil || entry.IsDir() || !strings.HasSuffix(p, ".go") {
++			return nil
++		}
++		raw, readErr := os.ReadFile(p)
++		if readErr != nil || len(raw) == 0 || !re.Match(raw) {
++			return nil
++		}
++		out := re.ReplaceAll(raw, repl)
++		st, statErr := os.Stat(p)
++		if statErr != nil {
++			return nil
++		}
++		if writeErr := os.WriteFile(p, out, st.Mode().Perm()); writeErr != nil {
++			buildLog.Warnf("Descriptor rewrite failed for %s: %v", p, writeErr)
++			return nil
++		}
++		rewritten++
++		return nil
++	})
++	if rewritten > 0 {
++		buildLog.Infof("Rewrote protobuf descriptor module paths in %d file(s)", rewritten)
++	}
++}
++
++// hexSequence matches a Go byte-array literal ("0x67, 0x69, ...") spelling out
++// the given string, tolerating whitespace/newlines between the bytes.
++func hexSequence(b []byte) string {
++	var sb strings.Builder
++	sb.WriteString("(?i)")
++	for i, x := range b {
++		if i > 0 {
++			sb.WriteString(`,\s*`)
++		}
++		sb.WriteString(fmt.Sprintf("0x%02x", x))
++	}
++	return sb.String()
++}
++
++func hexLiteral(b []byte) string {
++	parts := make([]string, len(b))
++	for i, x := range b {
++		parts[i] = fmt.Sprintf("0x%02x", x)
++	}
++	return strings.Join(parts, ", ")
 +}
 +
 +func randomIdent(n int) string {

@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // GenerateRequest is the JSON body for implant generation.
@@ -58,6 +58,12 @@ type GenerateRequest struct {
 	// (CLI `generate --external-builder`). ImplantConfig has no such field.
 	ExternalBuilderName string `json:"external_builder_name"`
 	Polymorph           bool   `json:"polymorph"`
+
+	// AutoBlendPreset, when the C2 is http/https and HTTPC2Profile is empty or
+	// "default", makes the UI generate a per-build blended profile (seed = implant
+	// name) instead of failing on the stock-default guard. Window: updater (default),
+	// cdn, api. Only used by this UI; never sent over gRPC.
+	AutoBlendPreset string `json:"auto_blend_preset,omitempty"`
 }
 
 // ImplantConfigView mirrors the relevant fields of clientpb.ImplantConfig.
@@ -146,7 +152,7 @@ func configToView(c *clientpb.ImplantConfig, name string) *ImplantConfigView {
 func (c *Client) ImplantBuilds() ([]ImplantBuildView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	resp, err := c.RPC.ImplantBuilds(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.ImplantBuilds(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +205,7 @@ type ImplantProfileView struct {
 func (c *Client) ImplantProfiles() ([]ImplantProfileView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	resp, err := c.RPC.ImplantProfiles(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.ImplantProfiles(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -392,6 +398,20 @@ func ensureImplantExt(name string, cfg *clientpb.ImplantConfig) string {
 	return name + implantFileExtension(cfg)
 }
 
+// collapseDuplicateExt trims a doubled extension the teamserver adds when the
+// requested build name already ends with one ("lab.exe" → "lab.exe.exe"). The
+// stored build name stays "lab.exe", so the download name matches the table.
+func collapseDuplicateExt(name string) string {
+	ext := filepath.Ext(name)
+	if ext == "" {
+		return name
+	}
+	if strings.HasSuffix(name, ext+ext) {
+		return strings.TrimSuffix(name, ext)
+	}
+	return name
+}
+
 // GenerateImplant generates and compiles an implant on the teamserver.
 func (c *Client) GenerateImplant(req *GenerateRequest) (map[string]any, error) {
 	return c.GenerateImplantWithHub(req, nil)
@@ -425,20 +445,45 @@ func (c *Client) GenerateImplantWithHub(req *GenerateRequest, hub *EventHub) (ma
 		return nil, mapGenerateError(req.Name, err)
 	}
 	var raw []byte
-	var data string
 	if resp.File != nil {
 		raw = resp.File.Data
-		data = base64.StdEncoding.EncodeToString(raw)
 	}
-	name := ensureImplantExt(resp.File.Name, cfg)
-	out := map[string]any{
-		"success": true,
-		"message": fmt.Sprintf("built %s (%s/%s)", name, req.OS, req.Arch),
-		"name":    name,
-		"data":    data,
-	}
+	name := collapseDuplicateExt(ensureImplantExt(resp.File.Name, cfg))
+	out := newImplantResult(name, raw, req.OS, req.Arch)
 	attachArtifactHash(out, name, raw)
 	return out, nil
+}
+
+// newImplantResult builds the JSON response for a compiled implant. `size` is
+// the raw artifact length in bytes (the base64 `data` field is ~1.33x that), so
+// the UI can show build size and operators can compare size-affecting options
+// (format, transport, obfuscate) without downloading the file first.
+func newImplantResult(name string, raw []byte, osName, arch string) map[string]any {
+	data := ""
+	if len(raw) > 0 {
+		data = base64.StdEncoding.EncodeToString(raw)
+	}
+	return map[string]any{
+		"success": true,
+		"message": fmt.Sprintf("built %s (%s/%s, %s)", name, osName, arch, humanArtifactSize(len(raw))),
+		"name":    name,
+		"data":    data,
+		"size":    len(raw),
+	}
+}
+
+// humanArtifactSize formats a byte count for operator-facing messages.
+func humanArtifactSize(n int) string {
+	switch {
+	case n <= 0:
+		return "0 B"
+	case n < 1024:
+		return fmt.Sprintf("%d B", n)
+	case n < 1024*1024:
+		return fmt.Sprintf("%.1f KB", float64(n)/1024)
+	default:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024))
+	}
 }
 
 func normalizeCanaryDomains(in []string) []string {
@@ -528,7 +573,7 @@ func (c *Client) KillSession(id string) error {
 	defer cancel()
 	_, err := c.RPC.Kill(ctx, &cpmfczjv.KillReq{
 		Force: true,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: id,
 		},
 	})
@@ -562,7 +607,7 @@ type CompilerView struct {
 func (c *Client) CompilerInfo() (*CompilerView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	resp, err := c.RPC.GetCompiler(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.GetCompiler(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}

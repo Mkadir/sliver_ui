@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // WebContentView is the JSON shape of a website content entry.
@@ -58,7 +58,7 @@ func websiteToView(w *clientpb.Website, withData bool) *WebsiteView {
 func (c *Client) Websites() ([]WebsiteView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	resp, err := c.RPC.Websites(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.Websites(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}

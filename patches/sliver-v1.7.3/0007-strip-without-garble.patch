@@ -1,0 +1,48 @@
+diff --git a/server/generate/binaries.go b/server/generate/binaries.go
+--- a/server/generate/binaries.go
++++ b/server/generate/binaries.go
+@@ -385,7 +385,7 @@
+ 	if config.NetGoEnabled {
+ 		tags = append(tags, "netgo")
+ 	}
+-	ldflags := []string{""} // Garble will automatically add "-s -w -buildid="
++	ldflags := []string{"-s -w"} // sliverui: strip DWARF/symtab even without garble
+ 	ldflags, wantStaticSO := applyZigStaticLinking(goConfig, "c-shared", ldflags)
+ 	gcFlags := ""
+ 	asmFlags := ""
+@@ -471,7 +471,7 @@
+ 	if config.NetGoEnabled {
+ 		tags = append(tags, "netgo")
+ 	}
+-	ldflags := []string{""} // Garble will automatically add "-s -w -buildid="
++	ldflags := []string{"-s -w"} // sliverui: strip DWARF/symtab even without garble
+ 	// Keep those for potential later use
+ 	gcFlags := ""
+ 	asmFlags := ""
+@@ -546,7 +546,7 @@
+ 	if config.NetGoEnabled {
+ 		tags = append(tags, "netgo")
+ 	}
+-	ldflags := []string{""} // Garble will automatically add "-s -w -buildid="
++	ldflags := []string{"-s -w"} // sliverui: strip DWARF/symtab even without garble
+ 	if !config.Debug && goConfig.GOOS == WINDOWS {
+ 		ldflags[0] += " -H=windowsgui"
+ 	}
+@@ -626,7 +626,7 @@
+ 	if config.NetGoEnabled {
+ 		tags = append(tags, "netgo")
+ 	}
+-	ldflags := []string{""} // Garble will automatically add "-s -w -buildid="
++	ldflags := []string{"-s -w"} // sliverui: strip DWARF/symtab even without garble
+ 	ldflags, wantStaticSO := applyZigStaticLinking(goConfig, "c-shared", ldflags)
+ 	if !config.Debug && goConfig.GOOS == WINDOWS {
+ 		ldflags[0] += " -H=windowsgui"
+@@ -680,7 +680,7 @@
+ 	if config.NetGoEnabled {
+ 		tags = append(tags, "netgo")
+ 	}
+-	ldflags := []string{""} // Garble will automatically add "-s -w -buildid="
++	ldflags := []string{"-s -w"} // sliverui: strip DWARF/symtab even without garble
+ 	if !config.Debug && goConfig.GOOS == WINDOWS {
+ 		ldflags[0] += " -H=windowsgui"
+ 	}

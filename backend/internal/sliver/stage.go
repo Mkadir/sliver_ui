@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // StageGenerateRequest builds / optionally encrypts a stage from a profile.
@@ -136,7 +136,7 @@ func (c *Client) GenerateStage(req *StageGenerateRequest) (*StageGenerateResult,
 		Compress:      req.Compress,
 	})
 	if err != nil {
-		return nil, err
+		return nil, stageBuildErr(req.Name, err)
 	}
 	if resp.File == nil {
 		return nil, fmt.Errorf("generate stage returned empty file")
@@ -169,6 +169,25 @@ func (c *Client) GenerateStage(req *StageGenerateRequest) (*StageGenerateResult,
 		ImplantName: resp.ImplantName,
 		PrependSize: req.PrependSize,
 	}, nil
+}
+
+// stageBuildErr rewrites sliver's bare sqlite constraint text for stage builds.
+// A stage with an explicit name is stored as an implant_builds row, and the
+// table has a UNIQUE(name) constraint (there is no replace_existing flag on
+// this RPC), so a reused name fails with "constraint failed: ... (2067)".
+func stageBuildErr(name string, err error) error {
+	if err == nil {
+		return nil
+	}
+	msg := err.Error()
+	if strings.Contains(msg, "UNIQUE constraint failed: implant_builds.name") {
+		who := "the implant name"
+		if strings.TrimSpace(name) != "" {
+			who = fmt.Sprintf("stage name %q", name)
+		}
+		return fmt.Errorf("%s already exists on this teamserver; pick another name — stage builds cannot overwrite an existing build", who)
+	}
+	return err
 }
 
 // StartTCPStageListener builds stage bytes from a profile and starts a TCP stager job.
@@ -245,7 +264,7 @@ func (c *Client) StartTCPStageListener(req *StageListenerRequest) (*StageListene
 func (c *Client) generateProfileBinary(profileName string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 	defer cancel()
-	profiles, err := c.RPC.ImplantProfiles(ctx, &commonpb.Empty{})
+	profiles, err := c.RPC.ImplantProfiles(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}

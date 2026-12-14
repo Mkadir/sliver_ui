@@ -315,6 +315,83 @@ table.data tbody tr:last-child td {
   border-bottom: none;
 }
 
+/* ─── Files table (virtualised, long-name safe) ─────────────────── */
+.fs-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.fs-search {
+  min-width: 220px;
+  max-width: 420px;
+  flex: 1 1 240px;
+}
+
+.fs-count {
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.fs-scroll {
+  max-height: clamp(240px, 55vh, 720px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.fs-table {
+  table-layout: fixed;
+}
+
+.fs-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.fs-table th.sortable:hover {
+  color: var(--text);
+}
+
+.fs-table td {
+  height: 36px;
+  max-width: none; /* colgroup owns the widths */
+}
+
+.fs-table td.fs-cell-name {
+  cursor: pointer;
+}
+
+/* Long file names: one line + ellipsis; the full name is in the title tooltip. */
+.fs-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fs-name-icon {
+  flex: 0 0 auto;
+}
+
+.fs-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fs-table .fs-actions {
+  flex-wrap: nowrap;
+}
+
+.fs-table .fs-actions .btn {
+  padding: 2px 7px;
+  font-size: var(--fs-xs);
+}
+
 /* ─── Badge ──────────────────────────────────────────────────────
    Linear 风格:pill 圆角由 999 改为 4;font 字号 11;饱和度调低。 */
 .badge {
@@ -405,6 +482,19 @@ table.data tbody tr:last-child td {
   background: rgba(76, 183, 130, 0.10);
   border: 1px solid rgba(76, 183, 130, 0.30);
   color: var(--green);
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: var(--fs-sm);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Informational banner (lite implant profile): neutral, not an error. */
+.notice-banner {
+  background: var(--yellow-bg);
+  border: 1px solid rgba(245, 182, 46, 0.30);
+  color: var(--yellow);
   padding: 8px 12px;
   border-radius: 6px;
   font-size: var(--fs-sm);
@@ -1635,6 +1725,22 @@ table.data tbody tr:last-child td {
   font-weight: 550;
 }
 
+/* Stage-0 template preview: read-only source block. */
+.stage0-code {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  max-height: 420px;
+  overflow: auto;
+  background: var(--bg-sunken, rgba(0, 0, 0, 0.25));
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  white-space: pre;
+  tab-size: 4;
+}
+
 .payload-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1896,4 +2002,42 @@ table.data tbody tr:last-child td {
     width: 100%;
     margin: 0 auto;
   }
+}
+
+/* ─── OPSEC scorecard (backend/internal/opsec) ─────────────────── */
+.opsec-findings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.opsec-finding {
+  display: flex;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.opsec-layer {
+  flex: 0 0 auto;
+  opacity: 0.55;
+}
+
+.opsec-high {
+  color: var(--red);
+}
+
+.opsec-warn {
+  color: var(--yellow);
+}
+
+.opsec-info {
+  color: var(--text-dim);
+}
+
+.opsec-ok {
+  color: var(--green);
 }

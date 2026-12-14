@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 func TestTrafficEncoderTestsToView_Nil(t *testing.T) {
@@ -16,7 +16,7 @@ func TestTrafficEncoderTestsToView_Nil(t *testing.T) {
 
 func TestTrafficEncoderTestsToView_Failed(t *testing.T) {
 	v := trafficEncoderTestsToView("enc.wasm", &clientpb.TrafficEncoderTests{
-		Encoder:       &clientpb.TrafficEncoder{Wasm: &commonpb.File{Name: "from-server.wasm"}},
+		Encoder:       &clientpb.TrafficEncoder{Wasm: &mmqembjv.File{Name: "from-server.wasm"}},
 		TotalTests:    2,
 		TotalDuration: 12,
 		Tests: []*clientpb.TrafficEncoderTest{

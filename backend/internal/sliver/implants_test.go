@@ -1,6 +1,7 @@
 package sliver
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -77,6 +78,63 @@ func TestBuildC2URL_WithoutScheme(t *testing.T) {
 	for _, tc := range cases {
 		if got := buildC2URL(tc.addr, tc.protocol); got != tc.want {
 			t.Errorf("buildC2URL(%q, %q) = %q, want %q", tc.addr, tc.protocol, got, tc.want)
+		}
+	}
+}
+
+func TestNewImplantResultSize(t *testing.T) {
+	raw := make([]byte, 3*1024*1024)
+	out := newImplantResult("lab.exe", raw, "windows", "amd64")
+	if out["success"] != true || out["name"] != "lab.exe" {
+		t.Fatalf("result = %+v", out)
+	}
+	if out["size"] != len(raw) {
+		t.Fatalf("size = %v, want %d", out["size"], len(raw))
+	}
+	if out["data"] == "" {
+		t.Fatal("base64 data missing")
+	}
+	if msg, _ := out["message"].(string); !strings.Contains(msg, "windows/amd64") || !strings.Contains(msg, "3.0 MB") {
+		t.Fatalf("message = %q", msg)
+	}
+}
+
+func TestNewImplantResultEmpty(t *testing.T) {
+	out := newImplantResult("lab", nil, "linux", "amd64")
+	if out["size"] != 0 || out["data"] != "" {
+		t.Fatalf("result = %+v", out)
+	}
+}
+
+func TestCollapseDuplicateExt(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"lab.exe.exe", "lab.exe"},
+		{"lab.bin.bin", "lab.bin"},
+		{"lab.exe", "lab.exe"},
+		{"lab.tar.gz", "lab.tar.gz"},
+		{"lab", "lab"},
+		{"", ""},
+	}
+	for _, tc := range cases {
+		if got := collapseDuplicateExt(tc.in); got != tc.want {
+			t.Errorf("collapseDuplicateExt(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestHumanArtifactSize(t *testing.T) {
+	cases := []struct {
+		n    int
+		want string
+	}{
+		{0, "0 B"},
+		{512, "512 B"},
+		{2048, "2.0 KB"},
+		{3 * 1024 * 1024, "3.0 MB"},
+	}
+	for _, tc := range cases {
+		if got := humanArtifactSize(tc.n); got != tc.want {
+			t.Errorf("humanArtifactSize(%d) = %q, want %q", tc.n, got, tc.want)
 		}
 	}
 }

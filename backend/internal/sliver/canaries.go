@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // CanaryView is the JSON shape of a DNS canary.
@@ -21,7 +21,7 @@ type CanaryView struct {
 func (c *Client) Canaries() ([]CanaryView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	resp, err := c.RPC.Canaries(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.Canaries(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}

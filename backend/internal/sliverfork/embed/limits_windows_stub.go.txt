@@ -1,0 +1,29 @@
+//go:build 386 || amd64 || arm64
+
+package limits
+
+/*
+	sliverui "minimal" profile: the startup debugger probe is compiled out.
+
+	Upstream resolves a kernel32 export by name at startup and exits when a
+	debugger is attached. That is one IAT string and one behavioural signal (a
+	process that performs the probe and then dies is a sandbox tell), so the
+	minimal profile drops it while keeping the domain-join limit intact.
+*/
+
+import (
+	"syscall"
+	"unsafe"
+)
+
+func isDomainJoined() (bool, error) {
+	var domain *uint16
+	var status uint32
+	if err := syscall.NetGetJoinInformation(nil, &domain, &status); err != nil {
+		return false, err
+	}
+	syscall.NetApiBufferFree((*byte)(unsafe.Pointer(domain)))
+	return status == syscall.NetSetupDomainName, nil
+}
+
+func PlatformLimits() {}

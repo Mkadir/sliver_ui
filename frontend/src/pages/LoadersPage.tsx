@@ -4,7 +4,23 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
 import { base64ToBytes, bytesToBase64, triggerDownload } from '../lib/binary'
 import { matchC2Job } from '../lib/c2'
-import type { ImplantBuild, ImplantProfile, Job, ShellcodeEncoderArch } from '../lib/types'
+import { copyText } from '../lib/clipboard'
+import { sha256Hex } from '../lib/sha256'
+import {
+  STAGE0_DEFAULT_URL,
+  STAGE0_LANGS,
+  stage0Filename,
+  stage0Template,
+  type Stage0Lang,
+} from '../lib/stage0Templates'
+import type {
+  ImplantBuild,
+  ImplantProfile,
+  Job,
+  ShellcodeEncoderArch,
+  Stage0Preset,
+  Stage0Report,
+} from '../lib/types'
 import C2JobStatus from '../components/C2JobStatus'
 import { useToast } from '../components/common/Toast'
 import './pages.css'
@@ -100,11 +116,6 @@ function outName(name: string, os: string): string {
   return os === 'windows' ? `${base}_updater.exe` : `${base}_updater`
 }
 
-async function sha256Hex(buf: ArrayBuffer): Promise<string> {
-  const hash = await crypto.subtle.digest('SHA-256', buf)
-  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-
 function formatLabel(b: ImplantBuild): string {
   const fmt = b.ImplantConfig?.Format || ''
   return `${b.Name} (${b.OS || '?'}/${b.Arch || '?'}/${fmt || '?'})`
@@ -168,11 +179,21 @@ export default function LoadersPage() {
   } | null>(null)
   const [stageProfile, setStageProfile] = useState(() => params.get('profile') || '')
   const [stageURL, setStageURL] = useState('tcp://0.0.0.0:8443')
+  const [stage0Lang, setStage0Lang] = useState<Stage0Lang>('powershell')
+  const [stage0URL, setStage0URL] = useState(STAGE0_DEFAULT_URL)
+  const [stage0Primitive, setStage0Primitive] = useState('csharp-stub')
+  const [stage0Download, setStage0Download] = useState('network-share')
+  const [stage0FromTemp, setStage0FromTemp] = useState(false)
+  const [stage0Staged, setStage0Staged] = useState(true)
+  const [stage0Report, setStage0Report] = useState<Stage0Report | null>(null)
+  const [stage0Presets, setStage0Presets] = useState<Stage0Preset[]>([])
   const [aesKey, setAesKey] = useState('')
   const [aesIV, setAesIV] = useState('0000000000000000')
   const [compress, setCompress] = useState('')
   const [lastKeys, setLastKeys] = useState<{ aes?: string; iv?: string; rc4?: string; job?: number } | null>(null)
   const [autoLoaded, setAutoLoaded] = useState(false)
+  // undefined = backend did not report (older build): assume compilers exist.
+  const [tools, setTools] = useState<{ go?: boolean; mingw?: boolean } | undefined>(undefined)
 
   useEffect(() => {
     localStorage.setItem(LS_KEY, JSON.stringify(opts))
@@ -186,16 +207,18 @@ export default function LoadersPage() {
 
   const refresh = useCallback(async () => {
     try {
-      const [b, p, e, j] = await Promise.all([
+      const [b, p, e, j, info] = await Promise.all([
         api.builders(),
         api.implantProfiles(),
         api.shellcodeEncoders().catch(() => ({ encoders: [] as ShellcodeEncoderArch[] })),
         api.jobs().catch(() => ({ jobs: [] as Job[] })),
+        api.info().catch(() => null),
       ])
       setBuilds(b.builders || [])
       setProfiles(p.profiles || [])
       setEncoderMap(e.encoders || [])
       setJobs(j.jobs || [])
+      if (info?.tools) setTools(info.tools)
       setError('')
     } catch (err) {
       setError((err as Error).message)
@@ -432,6 +455,46 @@ export default function LoadersPage() {
       setBusy(false)
       setBusyMsg('')
     }
+  }
+
+  // Stage-0 source is derived, never stored: it always reflects the current URL
+  // and AES key of the stage listener form above.
+  // Delivery check (backend/internal/stage0): which primitive, where the bytes
+  // come from, and what telemetry that produces. Offline endpoint, debounced.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void api
+        .stage0Hardening({
+          primitive: stage0Primitive,
+          download: stage0Download,
+          from_temp: stage0FromTemp,
+          staged: stage0Staged,
+        })
+        .then((res) => {
+          setStage0Report(res.report)
+          setStage0Presets(res.presets || [])
+        })
+        .catch(() => setStage0Report(null))
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [stage0Primitive, stage0Download, stage0FromTemp, stage0Staged])
+
+  const stage0Source = useMemo(
+    () => stage0Template(stage0Lang, { url: stage0URL, aesKey, aesIv: aesIV }),
+    [stage0Lang, stage0URL, aesKey, aesIV],
+  )
+
+  const copyStage0 = async () => {
+    try {
+      await copyText(stage0Source)
+      toast.push('success', t('loaders.stage0Copied'))
+    } catch (e) {
+      toast.push('error', (e as Error).message)
+    }
+  }
+
+  const downloadStage0 = () => {
+    triggerDownload(stage0Filename(stage0Lang), new TextEncoder().encode(stage0Source))
   }
 
   const startStageListener = async () => {
@@ -710,11 +773,20 @@ export default function LoadersPage() {
             </label>
             <p className="muted">{t('loaders.xorUnique')}</p>
             <p className="muted">{t('loaders.wrapResult', { name: outputName })}</p>
+            {tools?.go === false && (
+              <p className="warn-hint">{t('loaders.noToolchain')}</p>
+            )}
             <div className="form-actions">
               <button type="button" className="btn" disabled={!blobB64} onClick={downloadBlob}>
                 {t('loaders.download')}
               </button>
-              <button type="button" className="btn primary" disabled={!blobB64 || busy} onClick={buildExe}>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={!blobB64 || busy || tools?.go === false}
+                title={tools?.go === false ? t('loaders.noToolchainHint') : undefined}
+                onClick={buildExe}
+              >
                 {busyMsg ? t('loaders.building', { os: opts.os, arch: opts.arch }) : t('loaders.downloadExeZip')}
               </button>
             </div>
@@ -904,6 +976,156 @@ export default function LoadersPage() {
               <span className="k">{t('loaders.keysOnceHint')}</span>
             </div>
           )}
+        </section>
+      )}
+
+      {tab === 'stage' && (
+        <section className="card">
+          <h2 className="card-title">{t('loaders.stage0Title')}</h2>
+          <p className="muted">{t('loaders.stage0Hint')}</p>
+          <p className="warn-hint">{t('loaders.stage0Warn')}</p>
+          <div className="form-grid">
+            <label className="field">
+              <span>{t('loaders.stage0Lang')}</span>
+              <select value={stage0Lang} onChange={(e) => setStage0Lang(e.target.value as Stage0Lang)}>
+                {STAGE0_LANGS.map((lang) => (
+                  <option key={lang} value={lang}>
+                    {lang}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field" style={{ gridColumn: '2 / -1' }}>
+              <span>{t('loaders.stage0Url')}</span>
+              <input
+                value={stage0URL}
+                onChange={(e) => setStage0URL(e.target.value)}
+                placeholder={STAGE0_DEFAULT_URL}
+                autoComplete="off"
+              />
+            </label>
+          </div>
+          <div className="form-hint">{t('loaders.stage0UrlHint')}</div>
+          {aesKey && <div className="form-hint">{t('loaders.stage0KeyHint')}</div>}
+          <div className="form-actions">
+            <button type="button" className="btn" onClick={() => void copyStage0()}>
+              {t('loaders.stage0Copy')}
+            </button>
+            <button type="button" className="btn" onClick={downloadStage0}>
+              {t('loaders.stage0Download')}
+            </button>
+          </div>
+          <pre className="stage0-code">{stage0Source}</pre>
+        </section>
+      )}
+
+      {tab === 'stage' && (
+        <section className="card">
+          <h2 className="card-title">{t('loaders.deliveryTitle')}</h2>
+          <p className="muted">{t('loaders.deliveryHint')}</p>
+          <div className="form-grid">
+            <label className="field">
+              <span>{t('loaders.deliveryPrimitive')}</span>
+              <select value={stage0Primitive} onChange={(e) => setStage0Primitive(e.target.value)}>
+                {(stage0Presets.length ? stage0Presets : [{ id: 'csharp-stub', label: 'csharp-stub' }]).map(
+                  (p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t('loaders.deliveryDownload')}</span>
+              <select value={stage0Download} onChange={(e) => setStage0Download(e.target.value)}>
+                {['network-share', 'installer', 'browser', 'email', ''].map((d) => (
+                  <option key={d || 'unknown'} value={d}>
+                    {d || t('loaders.deliveryUnknown')}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field check">
+              <span>
+                <input
+                  type="checkbox"
+                  checked={stage0FromTemp}
+                  onChange={(e) => setStage0FromTemp(e.target.checked)}
+                />
+                {t('loaders.deliveryFromTemp')}
+              </span>
+            </label>
+            <label className="field check">
+              <span>
+                <input
+                  type="checkbox"
+                  checked={stage0Staged}
+                  onChange={(e) => setStage0Staged(e.target.checked)}
+                />
+                {t('loaders.deliveryStaged')}
+              </span>
+            </label>
+          </div>
+          {stage0Report && (
+            <>
+              <div className="form-hint" style={{ marginTop: 8 }}>
+                <span
+                  className={`badge ${
+                    stage0Report.risk === 'low'
+                      ? 'green'
+                      : stage0Report.risk === 'medium'
+                        ? 'yellow'
+                        : 'red'
+                  }`}
+                >
+                  {stage0Report.risk}
+                </span>{' '}
+                {stage0Report.summary}
+              </div>
+              <ul className="opsec-findings" style={{ marginTop: 6 }}>
+                {stage0Report.findings.map((f) => (
+                  <li key={f} className="opsec-finding opsec-info">
+                    {f}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <table className="table" style={{ marginTop: 10 }}>
+            <thead>
+              <tr>
+                <th>{t('loaders.deliveryPrimitive')}</th>
+                <th>{t('loaders.deliveryRisk')}</th>
+                <th>{t('loaders.deliveryTelemetry')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stage0Presets.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    <code>{p.id}</code>
+                    {p.notes && <div className="form-hint">{p.notes}</div>}
+                  </td>
+                  <td>
+                    <span
+                      className={`badge ${
+                        p.risk === 'low' ? 'green' : p.risk === 'medium' ? 'yellow' : 'red'
+                      }`}
+                    >
+                      {p.risk}
+                    </span>
+                  </td>
+                  <td>
+                    {p.telemetry}
+                    {p.asr && p.asr.length > 0 && (
+                      <div className="form-hint">ASR: {p.asr.join(' · ')}</div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </section>
       )}
 

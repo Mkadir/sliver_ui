@@ -7,6 +7,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"encoding/binary"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -209,5 +210,29 @@ func TestValidateRC4(t *testing.T) {
 	oversized := strings.Repeat("k", 257)
 	if err := validateRC4(oversized); err == nil {
 		t.Fatal("expected error for 257-byte key (exceeds RC4 max of 256)")
+	}
+}
+
+// A reused stage name hits the implant_builds UNIQUE(name) constraint; the
+// operator must see a name hint, not raw sqlite text.
+func TestStageBuildErrFriendly(t *testing.T) {
+	raw := errors.New("rpc error: code = Internal desc = constraint failed: UNIQUE constraint failed: implant_builds.name (2067)")
+	named := stageBuildErr("stage-1", raw)
+	if !strings.Contains(named.Error(), `stage name "stage-1" already exists`) {
+		t.Fatalf("named: %v", named)
+	}
+	if !strings.Contains(named.Error(), "pick another name") {
+		t.Fatalf("named: no hint: %v", named)
+	}
+	unnamed := stageBuildErr("", raw)
+	if !strings.Contains(unnamed.Error(), "the implant name already exists") {
+		t.Fatalf("unnamed: %v", unnamed)
+	}
+	other := errors.New("permission denied")
+	if got := stageBuildErr("x", other); got != other {
+		t.Fatalf("unrelated error must pass through: %v", got)
+	}
+	if stageBuildErr("x", nil) != nil {
+		t.Fatal("nil must stay nil")
 	}
 }

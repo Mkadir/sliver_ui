@@ -5,6 +5,9 @@ export default {
     notConnected: 'Not connected',
     connecting: 'Connecting…',
     offline: 'Server unreachable — reconnect in Settings to restore real data',
+    reconnectingShort: 'Reconnecting to the Sliver server… Sessions and beacons reconnect automatically.',
+    reconnecting:
+      'Reconnecting to the Sliver server… (attempt {{attempts}}). Sessions and beacons reconnect automatically; no action needed.',
     language: 'Language',
     workspace: 'Workspace',
     favorites: 'Favorites',
@@ -118,6 +121,7 @@ export default {
     connected: 'CONNECTED',
     disconnected: 'DISCONNECTED',
     connecting: 'CONNECTING',
+    reconnecting: 'RECONNECTING',
     error: 'ERROR',
   },
   dashboard: {
@@ -253,6 +257,7 @@ export default {
     queuePs: 'Queue ps',
     queueLs: 'Queue ls',
     queueScreenshot: 'Queue screenshot',
+    queueScreenshotDisabled: 'Screenshot is compiled out of the lite implant profile',
     taskQueued: 'Queued task {{task}} — wait for the next check-in',
     cancelTask: 'Cancel',
     taskCanceled: 'Cancelled task {{task}}',
@@ -334,6 +339,8 @@ export default {
     startTitle: 'Start Listener',
     protocol: 'Protocol',
     address: 'Address',
+    addressHint:
+      'Bind address inside the teamserver: keep 0.0.0.0. The container publishes the port on your LAN IP — that IP belongs in the implant’s C2 ({{port}} here), not in this field.',
     port: 'Port',
     enableTls: 'Enable TLS',
     domain: 'Domain',
@@ -534,7 +541,7 @@ export default {
     empty: 'No builds yet',
     genTitle: 'Generate Implant',
     opsecHint:
-      'Windows default is format=shared then Loaders disk LoadLibrary (MEM_IMAGE). HTTPS needs a non-default HTTP C2 profile. Obfuscate/Evasion are compile-time only. Unique hash and C wrap are not an AV/EDR bypass.',
+      'Windows default is format=exe (smallest first drop); pick shared only when you need a DLL for Loaders/RDI. Builds are stripped (-s -w) even without Obfuscate. Obfuscate/garble costs build RAM and time. HTTPS needs a non-default HTTP C2 profile. Unique hash and C wrap are not an AV/EDR bypass.',
     name: 'Name',
     os: 'OS',
     arch: 'Arch',
@@ -568,9 +575,37 @@ export default {
     polymorphHint:
       'Unique name suffix + forces obfuscate/garble + Donut entropy 3 for shellcode + same-length branding rewrite. Heavy on small VPS. Not an AV bypass.',
     debug: 'Debug',
+    stealthPreset: 'Stealth preset',
+    stealthHint:
+      'Symbol obfuscation + per-build polymorphism, no debug symbols, 60 s interval with 20% jitter. Costs ~0.7 MB and more teamserver RAM; removes the plain Go symbol table that YARA/strings rules read.',
     evasion: 'Evasion',
     httpC2Profile: 'HTTP C2 profile',
     httpC2Hint: 'Stock "default" uses public .woff/.js/.php paths. Pick ms-update or a custom profile.',
+    httpC2BlendTitle: 'Blend a profile',
+    httpC2AutoBlend: 'Auto-blend per build (recommended)',
+    httpC2BlendHint:
+      'Generates a non-stock profile from a preset (updater / CDN / API) and a seed. Deterministic: same seed + preset = same profile, so you can regenerate it later.',
+    httpC2BlendPreset: 'Cover service',
+    httpC2BlendSeed: 'Seed',
+    httpC2BlendGenerate: 'Generate',
+    httpC2BlendSave: 'Save & select',
+    httpC2BlendSummary:
+      '{{name}} — nonce {{nonce}} — paths /{{paths}} — ext {{ext}} — UA {{ua}}',
+    httpC2BlendClean: 'No warnings: this profile does not match the public Sliver defaults.',
+    httpC2BlendSaved: 'Saved and selected profile {{name}}',
+    opsecTitle: 'OPSEC check',
+    opsecLoading: 'Scoring the current form…',
+    opsecDisclaimer:
+      'Checklist against the mistakes that cause most detections (see docs/EVASION_REALITY.md). A high score is not invisibility.',
+    manifestTitle: 'Build manifest (this UI host)',
+    manifestHint:
+      'Every successful generate is recorded with its SHA-256 and the score at build time, so a debrief can answer "which build went where".',
+    manifestEmpty: 'No builds recorded yet.',
+    manifestName: 'Name',
+    manifestSha: 'SHA-256',
+    manifestSize: 'Size',
+    manifestScore: 'OPSEC',
+    manifestWhen: 'Built',
     httpC2DefaultBlocked:
       'HTTP/HTTPS generate needs a non-default HTTP C2 profile. Save ms-update on the HTTP C2 page if the list is empty.',
     trafficEncoders: 'Enable traffic encoders',
@@ -590,6 +625,10 @@ export default {
     failed: 'Failed: {{msg}}',
     download: 'Download',
     regenerate: 'Regenerate',
+    downloadGz: 'Download .gz',
+    downloadGzHint:
+      'Same implant, gzipped for delivery (smaller first drop; the file is identical after gunzip).',
+    downloadedGz: 'Downloaded {{name}} ({{size}}, from {{original}})',
     regenerated: 'Regenerated {{name}}',
     deleted: 'Deleted build {{name}}',
     confirmDelete: 'Delete build',
@@ -615,6 +654,9 @@ export default {
     nameTakenHint:
       'A build named "{{name}}" already exists. Rename it, enable “Replace existing”, delete the old row, or use Download / Regenerate on that build.',
     thHash: 'SHA-256',
+    thSize: 'Size',
+    sizeHint:
+      'Size is the raw artifact from the teamserver. Transport (mtls/http/dns/wg), format (exe/service/shared/shellcode) and Obfuscate all change it — compare rows before delivering.',
     canaryDomains: 'Canary domains',
     canaryHint:
       'Comma-separated FQDNs registered as DNS canaries on generate. External builders cannot set canaries.',
@@ -643,6 +685,29 @@ export default {
     spoofDone: 'Applied donor metadata to {{name}}',
     spoofWindowsOnly: 'Spoof metadata applies to Windows PE builds.',
     spoofPickBuild: 'Windows build',
+    spoofInspecting: 'Reading donor resources…',
+    spoofDonorTitle: 'Donor report',
+    spoofCompany: 'Company',
+    spoofDescription: 'Description',
+    spoofVersion: 'Product version',
+    spoofOriginalName: 'Original filename',
+    spoofManifestLevel: 'Manifest level',
+    spoofIcons: 'Icons',
+    spoofSigned: 'Authenticode table',
+    spoofResources: 'Resources',
+    spoofWarnings: 'Warnings',
+    spoofMissing: 'missing',
+    spoofYes: 'present',
+    spoofNo: 'none',
+    spoofNothingToClone: 'This donor has no .rsrc — applying it would change nothing.',
+    spoofCopyHint:
+      'Copy the file from a lab VM of the same Windows build (PowerShell: Copy-Item C:\\Windows\\System32\\MoUsoCoreWorker.exe C:\\lab\\donor.exe). Only the resource section is cloned; the donor is never executed.',
+    spoofPresets: 'Recommended donors',
+    spoofVary: 'Vary version numbers per build',
+    spoofVaryDone:
+      'Rewrote {{count}} version string(s) in place: {{from}} → {{to}} (same length, resource tree unchanged).',
+    spoofPresetHint:
+      'Boring, signed Windows binaries whose metadata matches an updater. Not bundled — bring your own copy from the target OS build.',
     formatWrapHintExe:
       'Loaders wrap needs format=shellcode (Donut PIC). This EXE is a finished implant, not wrap input.',
     formatWrapHintShellcode: 'Ready for Loaders → Build EXE. C2 must match a live listener.',
@@ -758,6 +823,9 @@ export default {
     wrapResult: 'Download name: {{name}}',
     wrapCompileHint:
       'Compiled on the sliver-ui host. Windows amd64/386 need mingw-w64 gcc (apt install gcc-mingw-w64-x86-64). Other targets need Go. Missing mingw returns 503.',
+    noToolchain:
+      'Loader builds need a Go toolchain on the UI host, and this instance has none (the default container image is compiler-free). Run the UI from source (make dev → :5173) or use the loader-enabled image (make docker-build-loaders).',
+    noToolchainHint: 'No Go toolchain on this UI host — see the note above.',
     runHint:
       'Run the downloaded file on a matching OS/arch. Windows waits ~2s (toy-emulator Sleep skip), needs ≥2 GiB RAM, and exits if the computer name is HAL9TH (MsMpEng emulator host). Hide-console hides the window only. Watch Sessions for session implants and Beacons for beacons. If nothing checks in, that build’s C2 has no matching listener.',
     hideConsole: 'Hide console / run in background',
@@ -774,7 +842,7 @@ export default {
     selectProfile: 'Select profile…',
     stageUrl: 'Listener URL',
     aesKey: 'AES key (optional)',
-    aesKeyPh: '16 or 32 character key',
+    aesKeyPh: '16 or 32 character ASCII key (not hex)',
     aesIv: 'AES IV',
     compress: 'Compress',
     compressNone: 'None',
@@ -786,6 +854,30 @@ export default {
     needProfile: 'Select an implant profile first',
     keysOnce: 'Copy keys now (shown once)',
     keysOnceHint: 'Paste into your custom stager. Rotate if the stage URL is burned.',
+    stage0Title: 'Stage-0 templates',
+    stage0Hint:
+      'Fetch stub that downloads the stage-2 payload from the listener above, optionally AES-decrypts it, and runs it from memory. Generated for the URL/key you entered — nothing is stored server-side.',
+    stage0Warn:
+      'Lab stubs: PowerShell/C#/Go download+execute patterns and msfvenom stagers are all signatured. The win is keeping the multi-MB implant off disk — measure the verdict difference (docs/DETECTION_LAB.md) before relying on it.',
+    stage0Lang: 'Language',
+    deliveryTitle: 'Delivery check',
+    deliveryHint:
+      'Which primitive starts the payload, where the bytes arrive from, and what telemetry that creates. Ordered from the quietest primitive to the loudest — a checklist, not a bypass.',
+    deliveryPrimitive: 'Primitive',
+    deliveryDownload: 'Transport',
+    deliveryUnknown: 'unknown',
+    deliveryFromTemp: 'Launched from %TEMP% / Downloads',
+    deliveryStaged: 'Staged fetch (payload never lands on disk)',
+    deliveryRisk: 'Risk',
+    deliveryTelemetry: 'Telemetry',
+    stage0Url: 'Stage-2 URL',
+    stage0UrlHint:
+      'Where the stage-2 blob is hosted (Sliver Website, nginx, CDN). Sliver 1.7.3 TCP stage listeners are raw TCP; for an HTTP GET like this stub use a web host and the ".woff" extension to blend in.',
+    stage0KeyHint:
+      'AES: Sliver uses the raw ASCII key (16/24/32 chars, not hex) and prepends a random 16-byte IV to the blob, so the stub reads the IV from the payload — the IV field above is informational.',
+    stage0Copy: 'Copy source',
+    stage0Copied: 'Stage-0 source copied',
+    stage0Download: 'Download source',
     guideTitle: 'What to do',
     guide: {
       wrap: 'Most common: Implants → format=shellcode with a C2 that matches a live listener → Loaders → Build executable → run the downloaded binary in lab.',
@@ -898,11 +990,25 @@ export default {
     errorMsg: '\r\n[!] Connection error.\r\n',
     shellWarn:
       'Windows interactive shell defaults to powershell.exe -NoExit UTF-8 (Microsoft 2022 hunt). Interactive shell is high-signal. Format/wrap does not close this layer.',
+    shell: 'Shell',
+    shellAuto: 'Auto (implant default)',
+    shellCmd: 'cmd.exe',
+    shellPowershell: 'Windows PowerShell',
+    shellPwsh: 'PowerShell 7 (pwsh)',
+    shellBash: 'bash',
+    shellSh: 'sh',
+    shellZsh: 'zsh',
+    shellHint:
+      'The picker sends an allowlisted shell path to the implant (no arbitrary paths). The choice is remembered per target OS; changing it restarts the terminal; a shell missing on the target falls back to the implant default.',
   },
   detail: {
     title: 'Session',
     back: 'Back',
     openTerminal: 'Terminal',
+    liteBanner:
+      'Lite implant profile: {{tabs}} are compiled out of new implants (tabs are disabled). Build the full teamserver image if you need them.',
+    liteBannerHint:
+      'The running teamserver was built with SLIVER_TRIM=1. Existing sessions from a full build keep the feature; new implants do not.',
     notFound: 'Session not found',
     sessionInfo: 'Session Info',
     sidebar: {
@@ -940,6 +1046,7 @@ export default {
       services: 'Services',
       wasm: 'Wasm',
       rportfwd: 'Reverse Portfwd',
+      disabledLite: 'Compiled out of the lite implant profile',
     },
     ping: 'Ping',
     pingOk: 'Ping returned {{nonce}}',
@@ -968,6 +1075,7 @@ export default {
     sshPrivKeyHint: 'Optional base64-encoded PEM key',
     sshCommand: 'Command',
     sshRun: 'Run',
+    sshDisabled: 'SSH is compiled out of the lite implant profile',
     extTitle: 'Extensions',
     extHint: 'Register a Sliver extension archive (tar.gz) and call its exports.',
     extName: 'Name',
@@ -1056,6 +1164,14 @@ export default {
     recentsClear: 'Clear recents',
     recentsHint: 'Stored in this browser, keyed by host UUID. Backspace goes up one directory.',
     backspaceUp: 'Backspace',
+    searchPlaceholder: 'Filter by name…',
+    showing: '{{shown}} entries',
+    showingFiltered: '{{shown}} of {{total}} entries',
+    clearFilter: 'Clear filter',
+    noMatches: 'No entries match "{{query}}"',
+    truncated:
+      'Showing the first {{shown}} of {{total}} entries (server-side cap). Filter to narrow it down, or load everything.',
+    loadAll: 'Load all {{total}}',
   },
   processes: {
     refresh: 'Refresh',
@@ -1240,6 +1356,8 @@ export default {
   advanced: {
     title: 'Advanced Execution',
     mode: 'Mode',
+    assemblyLabel: '.NET Assembly',
+    extensionsDisabled: 'COFF/ELF extension loading is compiled out of the lite implant profile.',
     sideloadLabel: 'Sideload DLL',
     spawnDllLabel: 'Spawn DLL',
     file: 'DLL File',

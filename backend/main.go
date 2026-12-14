@@ -26,8 +26,11 @@ func main() {
 	srv := api.New()
 
 	if *profile != "" {
+		// Remember it first: if the teamserver is not reachable yet, the
+		// auto-reconnect supervisor retries in the background.
+		srv.RememberProfile(*profile, "")
 		if client, err := connectProfile(*profile); err != nil {
-			log.Printf("[startup] failed to connect profile %q: %v", *profile, err)
+			log.Printf("[startup] failed to connect profile %q: %v (will retry)", *profile, err)
 		} else {
 			srv.SetClient(client)
 			log.Printf("[startup] connected to sliver-server using profile %q", *profile)

@@ -150,12 +150,27 @@ Tabs or wizard paths:
 |---|---|
 | **Stage Listeners** card (Loaders or Listeners) | Create/list/kill stage jobs; pick profile; URL scheme TCP/HTTP/HTTPS; optional AES key/IV (show once, never store in UI DB) |
 | **Generate stager** | Call `GenerateStage` when server supports it; download raw/C/C# formats; warn that stock MSF stagers are signatured |
-| **Custom stage-0 templates** | Lab stubs (C / C# / PowerShell / Go) that `GET …/*.woff`, optional AES decrypt, `VirtualAlloc`+exec or local inject; URL + key filled from the stage-listener form |
+| **Custom stage-0 templates** | **Implemented** (`lib/stage0Templates.ts` + Loaders → Stage tab): PowerShell / C# / Go / Bash stubs that `GET` the stage-2 blob, strip the prepended IV, AES-decrypt with the raw ASCII key, then `VirtualAlloc`+`CreateThread` (or `exec`). URL + key come from the form; nothing is stored server-side. |
 | Deep-link | From Implants/Profiles: “Stage this profile” |
 
 Replace the dead `POST /api/msf/stage` stub with honest stage-listener + `GenerateStage` wiring (or keep stub error until Phase 6 ships).
 
 References: [Sliver Stagers docs](https://sliver.sh/docs/?name=Stagers); [Dominic Breuker stagers](https://dominicbreuker.com/post/learning_sliver_c2_06_stagers/); BallisKit ShellcodePack HTTPS_STAGER + `.woff`.
+
+**Loader size (implemented):** "Build executable" used to embed the stage-2 blob
+raw (8.3 MB shellcode → ~9.8 MB EXE). The payload is now deflated on the build
+host and inflated in memory by the stub:
+
+| engine | first drop | note |
+|---|---|---|
+| MinGW C stub + vendored miniz `tinfl` | **3.15 MB** (stub 26 KB + 3.28 MB blob) | preferred; needs `gcc-mingw-w64-x86-64` |
+| Go loader + `compress/flate` | **4.63 MB** | fallback when MinGW is missing |
+
+`no_compress: true` keeps the raw overlay, `force_go: true` pins the Go engine.
+The overlay format is versioned by layout (v1 `…‖u64le(len)‖magic8`, v2
+`…‖u64le(cmp)‖u64le(raw)‖magic8`), so stub and trailer are always generated
+together. Drawbacks are unchanged: a loader is not an AV bypass — it only keeps
+the implant off disk and removes the static string surface.
 
 ### 4.4 AV-kill “auto re-download + execute” — honesty gate
 
@@ -444,6 +459,10 @@ frontend/public/templates/stage0/            # optional lab stubs (Phase 6–7)
 Those cover **C2 traffic / install hygiene**. This plan covers **payload form factor / loader chain / stage-0** — the missing half for “Obfuscate is not enough.”
 
 ## 12. Research summary (stage-0, AV-kill, startup, background)
+
+> Full detection-surface analysis (7 layers, ROI ranking, myths, measurement
+> protocol) lives in [`EVASION_REALITY.md`](./EVASION_REALITY.md). Use it before
+> promising anything about "FUD" in this UI.
 
 | Idea | Feasible in Sliver UI? | Approach | OPSEC note |
 |---|---|---|---|

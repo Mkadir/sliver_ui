@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // gzipEncode compresses data at BestSpeed, matching the sliver server's Gzip encoder.
@@ -40,7 +40,7 @@ func (c *Client) ExecuteShellcode(sessionID string, data []byte, pid uint32, rwx
 		Data:     data,
 		RWXPages: rwxPages,
 		Pid:      pid,
-		Request:  &commonpb.Request{SessionID: sessionID},
+		Request:  &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -56,7 +56,7 @@ func (c *Client) ExecuteShellcode(sessionID string, data []byte, pid uint32, rwx
 func (c *Client) profileBinary(profileName string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
-	profiles, err := c.RPC.ImplantProfiles(ctx, &commonpb.Empty{})
+	profiles, err := c.RPC.ImplantProfiles(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (c *Client) profileBinary(profileName string) ([]byte, error) {
 
 	implantName := profileName
 
-	builds, err := c.RPC.ImplantBuilds(ctx, &commonpb.Empty{})
+	builds, err := c.RPC.ImplantBuilds(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func (c *Client) PsExec(sessionID, hostname, profileName, serviceName, serviceDe
 		Encoder: "gzip",
 		Data:    compressed,
 		Path:    filePath,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err

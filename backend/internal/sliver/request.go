@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // QueuedTask is the JSON shape returned when an implant RPC is stored as a
@@ -19,14 +19,14 @@ type QueuedTask struct {
 // implantRequest builds the common Request for a session or beacon implant RPC.
 // Beacon calls are always async: the teamserver queues the task and the implant
 // picks it up on the next check-in.
-func implantRequest(sessionID, beaconID string) *commonpb.Request {
+func implantRequest(sessionID, beaconID string) *mmqembjv.Request {
 	if strings.TrimSpace(beaconID) != "" {
-		return &commonpb.Request{BeaconID: beaconID, Async: true}
+		return &mmqembjv.Request{BeaconID: beaconID, Async: true}
 	}
-	return &commonpb.Request{SessionID: sessionID}
+	return &mmqembjv.Request{SessionID: sessionID}
 }
 
-func queuedTask(resp *commonpb.Response, err error) (*QueuedTask, error) {
+func queuedTask(resp *mmqembjv.Response, err error) (*QueuedTask, error) {
 	if err != nil {
 		return nil, err
 	}

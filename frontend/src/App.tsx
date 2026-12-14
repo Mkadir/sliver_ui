@@ -76,7 +76,7 @@ function AuthGate() {
 }
 
 function AppLayout() {
-  const { connected, version, counts, ready } = useConnection()
+  const { connected, state, attempts, lastError, version, counts, ready } = useConnection()
   const { enabled, user, logout } = useAuth()
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -246,13 +246,17 @@ function AppLayout() {
 
         <div className="sidebar-footer">
           <div className="conn-status">
-            <span className={`dot ${connected ? 'ok' : 'bad'}`} />
+            <span className={`dot ${connected ? 'ok' : state === 'reconnecting' ? 'warn' : 'bad'}`} />
             <span>
               {!ready
                 ? t('app.connecting')
                 : connected
                   ? t('app.connected', { version })
-                  : t('app.notConnected')}
+                  : state === 'reconnecting'
+                    ? attempts > 0
+                      ? t('app.reconnecting', { attempts })
+                      : t('app.reconnectingShort')
+                    : t('app.notConnected')}
             </span>
           </div>
           <button type="button" className="lang-switch" onClick={toggleLang} title={t('app.language')} aria-label={t('app.language')}>
@@ -302,23 +306,34 @@ function AppLayout() {
                 <span>{t('login.signOut')}</span>
               </button>
             )}
-            <div className={`server-status ${ready ? (connected ? 'ok' : 'bad') : ''}`}>
-              <span className={`dot ${connected ? 'ok' : 'bad'}`} />
+            <div className={`server-status ${ready ? (connected ? 'ok' : state === 'reconnecting' ? 'warn' : 'bad') : ''}`}>
+              <span className={`dot ${connected ? 'ok' : state === 'reconnecting' ? 'warn' : 'bad'}`} />
               <span className="server-status-text">
                 {!ready
                   ? t('status.connecting')
                   : connected
                     ? t('status.connected')
-                    : t('status.disconnected')}
+                    : state === 'reconnecting'
+                      ? t('status.reconnecting')
+                      : t('status.disconnected')}
               </span>
             </div>
           </div>
         </header>
         <main className="content">
           {ready && !connected && (
-            <div className="offline-banner">
-              <span className="dot bad" />
-              <span>{t('app.offline')}</span>
+            <div
+              className={`offline-banner ${state === 'reconnecting' ? 'reconnecting' : ''}`}
+              title={lastError}
+            >
+              <span className={`dot ${state === 'reconnecting' ? 'warn' : 'bad'}`} />
+              <span>
+                {state === 'reconnecting'
+                  ? attempts > 0
+                    ? t('app.reconnecting', { attempts })
+                    : t('app.reconnectingShort')
+                  : t('app.offline')}
+              </span>
             </div>
           )}
           <div key={location.pathname} className={`page-transition ${pageDir}`}>

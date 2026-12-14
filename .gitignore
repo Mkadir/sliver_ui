@@ -170,3 +170,6 @@ backend/web/dist/*
 /docs/handoff/
 /research_notes/
 /reports/
+
+# Lab result collector output (scripts/results.py)
+lab-results.csv

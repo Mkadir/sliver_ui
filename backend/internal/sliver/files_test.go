@@ -3,10 +3,46 @@ package sliver
 import (
 	"bytes"
 	"compress/gzip"
+	"fmt"
 	"testing"
 
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
 )
+
+func TestDirToViewLimitCapsAndReportsTotal(t *testing.T) {
+	files := make([]*cpmfczjv.FileInfo, 0, 25)
+	for i := 0; i < 5; i++ {
+		files = append(files, &cpmfczjv.FileInfo{Name: fmt.Sprintf("dir-%02d", i), IsDir: true})
+	}
+	for i := 0; i < 20; i++ {
+		files = append(files, &cpmfczjv.FileInfo{Name: fmt.Sprintf("file-%02d", i)})
+	}
+	d := &cpmfczjv.Ls{Path: "/big", Exists: true, Files: files}
+
+	full := dirToViewLimit(d, 0)
+	if full == nil {
+		t.Fatal("nil view")
+	}
+	if full.Total != 25 || len(full.Files) != 25 || full.Truncated {
+		t.Fatalf("uncapped = total:%d files:%d truncated:%v", full.Total, len(full.Files), full.Truncated)
+	}
+	if !full.Files[0].IsDir || full.Files[24].IsDir {
+		t.Fatal("dirs must sort first")
+	}
+
+	capped := dirToViewLimit(d, 10)
+	if capped.Total != 25 || len(capped.Files) != 10 || !capped.Truncated {
+		t.Fatalf("capped = total:%d files:%d truncated:%v", capped.Total, len(capped.Files), capped.Truncated)
+	}
+	for i := 0; i < 5; i++ {
+		if !capped.Files[i].IsDir {
+			t.Fatalf("cap dropped directories first: %+v", capped.Files[:5])
+		}
+	}
+	if DefaultLsLimit() <= 0 {
+		t.Fatalf("default limit = %d", DefaultLsLimit())
+	}
+}
 
 func TestDirToView_SortsDirsFirst(t *testing.T) {
 	d := dirToView(&cpmfczjv.Ls{

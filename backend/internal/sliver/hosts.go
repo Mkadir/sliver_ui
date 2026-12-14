@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // IOCView is the JSON shape of an indicator of compromise.
@@ -50,7 +50,7 @@ func hostToView(h *clientpb.Host) HostView {
 func (c *Client) Hosts() ([]HostView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	resp, err := c.RPC.Hosts(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.Hosts(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}

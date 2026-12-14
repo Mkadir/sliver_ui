@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
-	"github.com/bishopfox/sliver/protobuf/rpcpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
+	"github.com/bishopfox/sliver/protobuf/rpcpb"
 )
 
 // TunnelIO bridges a Sliver RPC tunnel to io.Reader/io.Writer semantics.
@@ -137,8 +137,10 @@ func (tm *TunnelManager) CreateTunnel(sessionID string) (*TunnelIO, error) {
 }
 
 // StartShell creates a tunnel and binds a shell to it for the given session.
-// enablePTY is only valid on linux/darwin sessions.
-func (tm *TunnelManager) StartShell(sessionID string, enablePTY bool) (*TunnelIO, error) {
+// enablePTY is only valid on linux/darwin sessions; shellPath selects the shell
+// binary (empty = implant default: PowerShell when present, else cmd.exe on
+// Windows; bash, then sh on unix).
+func (tm *TunnelManager) StartShell(sessionID string, enablePTY bool, shellPath string) (*TunnelIO, error) {
 	tunnel, err := tm.CreateTunnel(sessionID)
 	if err != nil {
 		return nil, err
@@ -146,9 +148,10 @@ func (tm *TunnelManager) StartShell(sessionID string, enablePTY bool) (*TunnelIO
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	_, err = tm.client.RPC.Shell(ctx, &cpmfczjv.IliflFwg{
+		Path:      shellPath,
 		EnablePTY: enablePTY,
 		TunnelID:  tunnel.ID,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // StartService creates and starts a Windows service via the session.
@@ -19,7 +19,7 @@ func (c *Client) StartService(sessionID, serviceName, description, binPath, host
 		BinPath:            binPath,
 		Hostname:           hostname,
 		Arguments:          arguments,
-		Request:            &commonpb.Request{SessionID: sessionID},
+		Request:            &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -39,7 +39,7 @@ func (c *Client) StopService(sessionID, serviceName, hostname string) error {
 			ServiceName: serviceName,
 			Hostname:    hostname,
 		},
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -59,7 +59,7 @@ func (c *Client) RemoveService(sessionID, serviceName, hostname string) error {
 			ServiceName: serviceName,
 			Hostname:    hostname,
 		},
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -87,7 +87,7 @@ func (c *Client) RunSSHCommand(sessionID, username, hostname string, port uint32
 		Command:  command,
 		Password: password,
 		PrivKey:  privKey,
-		Request:  &commonpb.Request{SessionID: sessionID},
+		Request:  &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -107,7 +107,7 @@ func (c *Client) JgkiqfwfCnhefgsqp(sessionID, name, os, init string, data []byte
 		Data:    data,
 		OS:      os,
 		Init:    init,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -123,7 +123,7 @@ func (c *Client) DkwhIjnsrseufg(sessionID string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	resp, err := c.RPC.DkwhIjnsrseufg(ctx, &cpmfczjv.DkwhIjnsrseufgNkk{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -149,7 +149,7 @@ func (c *Client) ScrfIjnsrseuf(sessionID, name, export string, serverStore bool,
 		Export:      export,
 		ServerStore: serverStore,
 		Args:        args,
-		Request:     &commonpb.Request{SessionID: sessionID},
+		Request:     &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err

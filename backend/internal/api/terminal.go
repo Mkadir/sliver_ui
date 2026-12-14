@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 
@@ -44,13 +45,49 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	rest := strings.TrimPrefix(r.URL.Path, "/ws/sessions/")
 	rest = strings.TrimSuffix(rest, "/terminal")
 	id := rest
+	shellChoice := r.URL.Query().Get("shell")
 
 	websocket.Server{Handler: func(ws *websocket.Conn) {
 		// x/net/websocket defaults to text frames; the frontend reads raw
 		// binary frames (ArrayBuffer), so force binary on both directions.
 		ws.PayloadType = websocket.BinaryFrame
-		s.runTerminal(ws, c, id)
+		s.runTerminal(ws, c, id, shellChoice)
 	}}.ServeHTTP(w, r)
+}
+
+// shellPathFor maps the UI's shell choice to the absolute path the implant will
+// exec (sent as IliflFwg.Path). An empty result means "implant default":
+// PowerShell when present, else cmd.exe on Windows; bash, then sh on unix.
+//
+// Choices are an allowlist on purpose: the operator never supplies a raw path,
+// so the browser cannot ask the implant to run an arbitrary binary through this
+// endpoint. Unknown or OS-inapplicable choices fall back to the implant default.
+func shellPathFor(osName, choice string) string {
+	switch strings.ToLower(strings.TrimSpace(choice)) {
+	case "", "auto", "default":
+		return ""
+	}
+	switch strings.ToLower(strings.TrimSpace(osName)) {
+	case "windows":
+		switch strings.ToLower(strings.TrimSpace(choice)) {
+		case "cmd", "cmd.exe":
+			return `C:\Windows\System32\cmd.exe`
+		case "powershell", "ps", "powershell.exe":
+			return `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
+		case "pwsh", "pwsh.exe", "powershell7":
+			return `C:\Program Files\PowerShell\7\pwsh.exe`
+		}
+	case "linux", "darwin", "freebsd":
+		switch strings.ToLower(strings.TrimSpace(choice)) {
+		case "bash":
+			return "/bin/bash"
+		case "sh":
+			return "/bin/sh"
+		case "zsh":
+			return "/bin/zsh"
+		}
+	}
+	return ""
 }
 
 // maxWSFramePayload caps an incoming client frame so a corrupt header cannot
@@ -92,7 +129,7 @@ func (r *wsFrameReader) readFull(n int) ([]byte, error) {
 	return out, nil
 }
 
-func (s *Server) runTerminal(ws *websocket.Conn, c *sliver.Client, sessionID string) {
+func (s *Server) runTerminal(ws *websocket.Conn, c *sliver.Client, sessionID, shellChoice string) {
 	defer ws.Close()
 
 	tm, err := sliver.NewTunnelManager(c)
@@ -105,6 +142,7 @@ func (s *Server) runTerminal(ws *websocket.Conn, c *sliver.Client, sessionID str
 	// Only enable PTY for unix-like sessions.
 	enablePTY := false
 	windowsSession := false
+	sessionOS := ""
 	if sessions, err := c.Sessions(); err == nil {
 		for _, s := range sessions {
 			if s.ID == sessionID {
@@ -114,12 +152,16 @@ func (s *Server) runTerminal(ws *websocket.Conn, c *sliver.Client, sessionID str
 				if s.OS == "windows" {
 					windowsSession = true
 				}
+				sessionOS = s.OS
 				break
 			}
 		}
 	}
 
-	tunnel, err := tm.StartShell(sessionID, enablePTY)
+	shellPath := shellPathFor(sessionOS, shellChoice)
+	log.Printf("[terminal] session=%s os=%s shell=%q path=%q", sessionID, sessionOS, shellChoice, shellPath)
+
+	tunnel, err := tm.StartShell(sessionID, enablePTY, shellPath)
 	if err != nil {
 		_ = writeWS(ws, wsMsgClose, []byte("failed to start shell: "+err.Error()))
 		return

@@ -11,11 +11,26 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 const opTimeout = 30 * time.Second
+
+// lsTimeout is separate: listing a directory with tens of thousands of entries
+// (or a slow link) routinely needs longer than a simple pwd/cd/rm call.
+const lsTimeout = 75 * time.Second
+
+// defaultLsLimit caps a single listing so a 100k-entry directory cannot turn into
+// a multi-megabyte JSON response. The UI can ask for more with ?limit=.
+const defaultLsLimit = 20000
+
+// maxLsLimit is a hard ceiling even when the client asks for "everything".
+const maxLsLimit = 200000
+
+// DefaultLsLimit is the cap the HTTP layer applies when the client does not ask
+// for a specific limit.
+func DefaultLsLimit() int { return defaultLsLimit }
 
 // FileInfoView is the JSON shape for a directory entry.
 type FileInfoView struct {
@@ -27,13 +42,24 @@ type FileInfoView struct {
 }
 
 // DirView is the JSON shape for a directory listing.
+//
+// Total is the number of entries the implant reported; when it is larger than
+// len(Files) the response was capped (limit) and Truncated is true, so the UI can
+// offer "load all" instead of silently hiding entries.
 type DirView struct {
-	Path   string         `json:"Path"`
-	Exists bool           `json:"Exists"`
-	Files  []FileInfoView `json:"Files"`
+	Path      string         `json:"Path"`
+	Exists    bool           `json:"Exists"`
+	Files     []FileInfoView `json:"Files"`
+	Total     int            `json:"Total"`
+	Truncated bool           `json:"Truncated,omitempty"`
 }
 
 func dirToView(d *cpmfczjv.Ls) *DirView {
+	return dirToViewLimit(d, 0)
+}
+
+// dirToViewLimit converts a listing and keeps at most limit entries (0 = no cap).
+func dirToViewLimit(d *cpmfczjv.Ls, limit int) *DirView {
 	if d == nil {
 		return nil
 	}
@@ -57,17 +83,31 @@ func dirToView(d *cpmfczjv.Ls) *DirView {
 		}
 		return files[i].Name < files[j].Name
 	})
+	out.Total = len(files)
+	if limit > 0 && len(files) > limit {
+		files = files[:limit]
+		out.Truncated = true
+	}
 	out.Files = files
 	return out
 }
 
-// Ls lists a directory on the session.
+// Ls lists a directory on the session (uncapped; use LsLimit for big directories).
 func (c *Client) Ls(sessionID, path string) (*DirView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
+	return c.LsLimit(sessionID, path, 0)
+}
+
+// LsLimit lists a directory and keeps at most limit entries (0 = no cap, capped
+// at maxLsLimit).
+func (c *Client) LsLimit(sessionID, path string, limit int) (*DirView, error) {
+	if limit > maxLsLimit {
+		limit = maxLsLimit
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), lsTimeout)
 	defer cancel()
 	resp, err := c.RPC.Ls(ctx, &cpmfczjv.LsReq{
 		Path: path,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})
@@ -77,7 +117,7 @@ func (c *Client) Ls(sessionID, path string) (*DirView, error) {
 	if resp.Response != nil && resp.Response.Err != "" {
 		return nil, fmt.Errorf("%s", resp.Response.Err)
 	}
-	return dirToView(resp), nil
+	return dirToViewLimit(resp, limit), nil
 }
 
 // Pwd returns the current working directory of the session.
@@ -85,7 +125,7 @@ func (c *Client) Pwd(sessionID string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.Pwd(ctx, &cpmfczjv.PwdReq{
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})
@@ -104,7 +144,7 @@ func (c *Client) Cd(sessionID, path string) (string, error) {
 	defer cancel()
 	resp, err := c.RPC.Cd(ctx, &cpmfczjv.CdReq{
 		Path: path,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})
@@ -123,7 +163,7 @@ func (c *Client) Download(sessionID, path string) (string, string, error) {
 	defer cancel()
 	resp, err := c.RPC.Download(ctx, &cpmfczjv.VmadlastRoc{
 		Path: path,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})
@@ -181,7 +221,7 @@ func (c *Client) Upload(sessionID, path string, data []byte) error {
 	resp, err := c.RPC.Upload(ctx, &cpmfczjv.KnrcyvFsi{
 		Path: path,
 		Data: data,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})
@@ -200,7 +240,7 @@ func (c *Client) Mkdir(sessionID, path string) error {
 	defer cancel()
 	resp, err := c.RPC.Mkdir(ctx, &cpmfczjv.CijirFwg{
 		Path: path,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})
@@ -221,7 +261,7 @@ func (c *Client) Rm(sessionID, path string, recursive bool) error {
 		Path:      path,
 		Recursive: recursive,
 		Force:     true,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})
@@ -241,7 +281,7 @@ func (c *Client) Mv(sessionID, src, dst string) error {
 	resp, err := c.RPC.Mv(ctx, &cpmfczjv.MvReq{
 		Src: src,
 		Dst: dst,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})

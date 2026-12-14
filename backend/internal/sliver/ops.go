@@ -7,8 +7,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 func encodeBase64(data []byte) string {
@@ -35,7 +35,7 @@ func (c *Client) Yfgcntaq(sessionID string) ([]IfaceView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.Yfgcntaq(ctx, &cpmfczjv.YfgcntaqRoc{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -77,7 +77,7 @@ func (c *Client) Ps(sessionID string) ([]ProcessView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.Ps(ctx, &cpmfczjv.PsReq{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -114,7 +114,7 @@ func (c *Client) KillProcess(sessionID string, pid int32, force bool) error {
 	resp, err := c.RPC.Lgxegbsdw(ctx, &cpmfczjv.LgxegbsdwZqs{
 		Pid:   pid,
 		Force: force,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})
@@ -148,7 +148,7 @@ func (c *Client) Netstat(sessionID string) ([]SockEntryView, error) {
 		UDP: true,
 		IP4: true,
 		IP6: true,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})
@@ -195,7 +195,7 @@ func (c *Client) GetEnv(sessionID string) ([]EnvView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.GetEnv(ctx, &cpmfczjv.EnvReq{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -219,8 +219,8 @@ func (c *Client) SetEnv(sessionID, key, value string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.SetEnv(ctx, &cpmfczjv.IgzQndFsi{
-		Variable: &commonpb.EnvVar{Key: key, Value: value},
-		Request:  &commonpb.Request{SessionID: sessionID},
+		Variable: &mmqembjv.EnvVar{Key: key, Value: value},
+		Request:  &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -237,7 +237,7 @@ func (c *Client) KnwwtAhb(sessionID, key string) error {
 	defer cancel()
 	resp, err := c.RPC.KnwwtAhb(ctx, &cpmfczjv.KnwwtAhbRoc{
 		Name:    key,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -264,7 +264,7 @@ func (c *Client) Execute(sessionID, path string, args []string) (*ExecResult, er
 		Path:   path,
 		Args:   args,
 		Output: true,
-		Request: &commonpb.Request{
+		Request: &mmqembjv.Request{
 			SessionID: sessionID,
 		},
 	})
@@ -287,7 +287,7 @@ func (c *Client) Screenshot(sessionID string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 	resp, err := c.RPC.Screenshot(ctx, &cpmfczjv.IaxwcbkpqzZew{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return "", err

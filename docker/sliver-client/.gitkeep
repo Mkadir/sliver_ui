@@ -1,0 +1,2 @@
+# Put sliver-client profiles (*.json) here, then `docker compose up -d`.
+# See docker-compose.yml for the address the container has to dial.

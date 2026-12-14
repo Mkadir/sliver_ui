@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"net/http"
 
+	"sliverui/internal/peinfo"
 	"sliverui/internal/sliver"
 )
 
@@ -173,6 +174,27 @@ func (s *Server) handleSpoofMetadata(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.ImplantName == "" {
 		req.ImplantName = r.PathValue("name")
+	}
+	// Validate the donor before handing it to the teamserver: its PE reader
+	// fails with a bare "unexpected EOF" on a truncated certificate table, and
+	// that arrives as a 500 after a full build. A bad donor is a client error.
+	if req.SourceB64 != "" {
+		donor, err := base64.StdEncoding.DecodeString(req.SourceB64)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, "source_b64 is not valid base64")
+			return
+		}
+		rep, err := peinfo.Inspect(donor)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, "donor is not a parseable PE: "+err.Error())
+			return
+		}
+		if rep.CertError != "" {
+			writeErr(w, http.StatusBadRequest,
+				"donor certificate table is truncated ("+rep.CertError+
+					"); re-export a complete signed donor or use an unsigned one")
+			return
+		}
 	}
 	if err := c.GenerateSpoofMetadata(&req); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())

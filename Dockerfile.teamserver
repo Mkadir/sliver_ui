@@ -1,0 +1,94 @@
+# syntax=docker/dockerfile:1.7
+
+# Sliver teamserver for the local Docker stack (optional profile).
+#
+# Builds the same patched Sliver v1.7.3 tree as the UI and embeds the Go toolchain
+# + zig assets that sliver-server unpacks into ~/.sliver to compile implants
+# (`make .downloaded_assets` — needs network at build time).
+#
+#   docker compose --profile teamserver up -d --build
+#
+# MinGW (Windows `shared`/DLL builds) is optional: pass SLIVER_MINGW=1 to install
+# x86_64-w64-mingw32-gcc (+~200 MB). `exe` (UI default), `service` and Donut
+# `shellcode` builds work without it; Linux `shared`/shellcode use bundled zig.
+
+ARG GO_IMAGE=golang:1.25.6-bookworm
+
+########## build: patched sliver-server with embedded compiler assets ##########
+FROM ${GO_IMAGE} AS build
+ENV GOTOOLCHAIN=local
+# 1/lite = trim stubs applied (~7.9 MB implants); 0/full = upstream implant
+# sources (~11.8 MB with wasm/ssh/screenshot/tunnels/pivots); minimal = lite
+# plus process-dump + anti-debug removal (`-trim=minimal`); minimal+ also drops
+# the AMSI/ETW patch call sites so those strings leave the implant
+# (`-trim=minimal+`).
+ARG SLIVER_TRIM=lite
+# 1 = install MinGW so windows/amd64 `shared` (DLL) implants can be built.
+ARG SLIVER_MINGW=0
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git ca-certificates make xz-utils unzip \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY backend ./backend
+COPY scripts ./scripts
+COPY patches ./patches
+# Clone + patch in ONE layer (overlayfs cannot rename a lower-layer directory).
+RUN set -eu; \
+    bash scripts/fetch-sliver.sh; \
+    rm -rf third_party/sliver/.git; \
+    seed="$(tr -d ' \n' < patches/sliver-v1.7.3/seed.hex)"; \
+    cd backend; \
+    go run ./cmd/sliverpatch -root ../third_party/sliver -generator -proto -proto-pkg \
+      -trim="$SLIVER_TRIM" \
+      -seed "$seed" -needles ../patches/sliver-v1.7.3/proto-idents.json > /tmp/patch-report.json; \
+    grep -q 'strip-without-garble' /tmp/patch-report.json; \
+    echo "[build] patched sliver-server sources ready"
+WORKDIR /src/third_party/sliver
+# Compiler assets (Go toolchain + zig) are ~500 MB. Cache them OUTSIDE the module
+# tree (a mount over server/assets/fs would hide the committed fs/*.txt files
+# that go:embed needs), then copy them in. `timeout` bounds a stalled mirror.
+RUN --mount=type=cache,target=/sliver-assets,sharing=locked \
+    bash -c 'set -e; \
+      if [ -f /sliver-assets/fs/linux/amd64/zig.tar.xz ] && [ -f /sliver-assets/fs/windows/amd64/zig.zip ]; then \
+        echo "[assets] cache hit"; \
+      else \
+        ok=0; \
+        for i in 1 2 3; do \
+          echo "[assets] attempt $i"; \
+          if timeout 600 make .downloaded_assets; then ok=1; break; fi; \
+        done; \
+        [ "$ok" = 1 ] || { echo "[assets] download failed" >&2; exit 1; }; \
+        mkdir -p /sliver-assets/fs; \
+        cp -a server/assets/fs/. /sliver-assets/fs/; \
+      fi; \
+      mkdir -p server/assets/fs; \
+      cp -a /sliver-assets/fs/. server/assets/fs/'
+RUN CGO_ENABLED=0 GOEXPERIMENT=nojsonv2 go build -mod=vendor -trimpath -buildvcs=false \
+      -tags go_sqlite,server -ldflags "-s -w" -o /out/sliver-server ./server
+
+########## runtime ##########
+FROM debian:bookworm-slim
+# git is required by garble at *generate* time (it applies linker patches for
+# -tiny); xz-utils unpacks the bundled zig assets.
+# SLIVER_MINGW=1 adds x86_64-w64-mingw32-gcc so windows `shared` (DLL) implants
+# can be built; `exe`/`service`/`shellcode` do not need it.
+ARG SLIVER_MINGW=0
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates tzdata xz-utils git \
+ && if [ "$SLIVER_MINGW" = "1" ]; then \
+      apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 && x86_64-w64-mingw32-gcc --version | head -1; \
+    else echo "[mingw] not installed (SLIVER_MINGW=0)"; fi \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /shared
+COPY --from=build /out/sliver-server /usr/local/bin/sliver-server
+COPY --chmod=0755 docker/teamserver-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+ENV HOME=/root \
+    SLIVER_TEAMSERVER_LHOST=sliver-teamserver \
+    SLIVER_TEAMSERVER_LPORT=31337 \
+    SLIVER_TEAMSERVER_BIND=0.0.0.0 \
+    SLIVER_SHARED_DIR=/shared \
+    SLIVER_UI_OPERATOR=sliverui
+WORKDIR /root
+EXPOSE 31337
+VOLUME ["/root/.sliver", "/shared"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

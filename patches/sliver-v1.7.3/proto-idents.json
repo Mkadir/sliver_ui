@@ -164,5 +164,9 @@
   "MakeTokenReq",
   "WGSocksServersReq",
   "RegisterExtension",
-  "RequestResend"
+  "RequestResend",
+  "registerSliver",
+  "SliverHTTPClient",
+  "SliverDNSClient",
+  "SliverName"
 ]

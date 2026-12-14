@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // TrafficEncoderView is a JSON summary of a WASM traffic encoder on the server.
@@ -41,7 +41,7 @@ type TrafficEncoderAddResult struct {
 func (c *Client) ListTrafficEncoders() ([]TrafficEncoderView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	resp, err := c.RPC.TrafficEncoderMap(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.TrafficEncoderMap(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +71,7 @@ func (c *Client) AddTrafficEncoder(name string, wasm []byte, skipTests bool) (*T
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	resp, err := c.RPC.TrafficEncoderAdd(ctx, &clientpb.TrafficEncoder{
-		Wasm:      &commonpb.File{Name: name, Data: wasm},
+		Wasm:      &mmqembjv.File{Name: name, Data: wasm},
 		SkipTests: skipTests,
 		TestID:    randomTestID(),
 	})
@@ -90,7 +90,7 @@ func (c *Client) RemoveTrafficEncoder(name string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	_, err := c.RPC.TrafficEncoderRm(ctx, &clientpb.TrafficEncoder{
-		Wasm: &commonpb.File{Name: name},
+		Wasm: &mmqembjv.File{Name: name},
 	})
 	return err
 }

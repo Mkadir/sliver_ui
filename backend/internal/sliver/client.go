@@ -14,7 +14,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 	"github.com/bishopfox/sliver/protobuf/rpcpb"
 )
 
@@ -239,11 +239,21 @@ func (c *Client) Close() {
 	}
 }
 
+// Probe verifies the gRPC link with a cheap RPC (GetVersion). Used by the
+// reconnect supervisor and GET /api/info; it does not touch any session state.
+func (c *Client) Probe(ctx context.Context) error {
+	if c == nil || c.RPC == nil {
+		return fmt.Errorf("not connected")
+	}
+	_, err := c.RPC.GetVersion(ctx, &mmqembjv.Empty{})
+	return err
+}
+
 // Version queries the sliver-server version.
 func (c *Client) Version() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	ver, err := c.RPC.GetVersion(ctx, &commonpb.Empty{})
+	ver, err := c.RPC.GetVersion(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return "", err
 	}

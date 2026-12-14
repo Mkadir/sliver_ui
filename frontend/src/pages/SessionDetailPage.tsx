@@ -23,6 +23,7 @@ import ServicesTab from '../components/session/ServicesTab'
 import WasmTab from '../components/session/WasmTab'
 import RportfwdTab from '../components/session/RportfwdTab'
 import NotesPanel from '../components/session/NotesPanel'
+import { featureEnabled, useImplantProfile } from '../lib/useImplantProfile'
 import { fmtRelativeTime } from '../lib/time'
 import './pages.css'
 import './session.css'
@@ -30,11 +31,26 @@ import './session.css'
 const TABS = ['files', 'processes', 'network', 'env', 'exec', 'screenshot', 'portfwd', 'rportfwd', 'registry', 'advanced', 'wasm', 'tokens', 'wg', 'pivot', 'services'] as const
 type TabKey = (typeof TABS)[number]
 
+// Tab -> implant-profile feature key (see /api/config/implant-profile). Tabs
+// without an entry are always available.
+const TAB_FEATURE: Partial<Record<TabKey, string>> = {
+  screenshot: 'screenshot',
+  portfwd: 'tunnels',
+  rportfwd: 'tunnels',
+  wasm: 'wasm',
+  pivot: 'pivots',
+}
+
+// Secondary tabs whose backing code the lite teamserver compiles out; shown as a
+// single line in the profile banner.
+const LITE_DISABLED_LABELS = ['screenshot', 'portfwd', 'rportfwd', 'wasm', 'pivot'] as const
+
 export default function SessionDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { t } = useTranslation()
   const toast = useToast()
+  const profile = useImplantProfile()
   const [session, setSession] = useState<Session | null>(null)
   const [error, setError] = useState('')
   const [tab, setTab] = useState<TabKey>('files')
@@ -134,6 +150,13 @@ export default function SessionDetailPage() {
   return (
     <div className="page page-detail">
       {error && <div className="error-banner">{error}</div>}
+      {profile?.trim && (
+        <div className="notice-banner" title={t('detail.liteBannerHint')}>
+          {t('detail.liteBanner', {
+            tabs: LITE_DISABLED_LABELS.map((k) => t(`detail.tabs.${k}`)).join(', '),
+          })}
+        </div>
+      )}
       {pingMsg && (
         <div className="success-banner">
           {pingMsg}
@@ -178,15 +201,21 @@ export default function SessionDetailPage() {
             </div>
 
             <div className="tabs">
-              {TABS.map((key) => (
-                <button type="button"
-                  key={key}
-                  className={`tab ${tab === key ? 'active' : ''}`}
-                  onClick={() => setTab(key)}
-                >
-                  {t(`detail.tabs.${key}`)}
-                </button>
-              ))}
+              {TABS.map((key) => {
+                const feature = TAB_FEATURE[key]
+                const disabled = feature ? !featureEnabled(profile, feature) : false
+                return (
+                  <button type="button"
+                    key={key}
+                    className={`tab ${tab === key ? 'active' : ''}${disabled ? ' disabled' : ''}`}
+                    disabled={disabled}
+                    title={disabled ? t('detail.tabs.disabledLite') : undefined}
+                    onClick={() => setTab(key)}
+                  >
+                    {t(`detail.tabs.${key}`)}
+                  </button>
+                )
+              })}
             </div>
 
             <div className="tab-content">

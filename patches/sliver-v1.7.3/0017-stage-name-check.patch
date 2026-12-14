@@ -1,0 +1,13 @@
+diff --git a/server/rpc/rpc-generate.go b/server/rpc/rpc-generate.go
+--- a/server/rpc/rpc-generate.go
++++ b/server/rpc/rpc-generate.go
+@@ -1082,7 +1082,7 @@ func (rpc *Server) GenerateStage(ctx context.Context, req *clientpb.GenerateStage
+ 		name, err = codenames.GetCodename()
+ 		if err != nil {
+ 			return nil, rpcError(err)
+ 		}
+-	} else if err := util.AllowedName(name); err != nil {
++	} else if err := util.AllowedName(req.Name); err != nil { // sliverui: v1.7.3 checked the empty local var
+ 		return nil, status.Error(codes.InvalidArgument, err.Error())
+ 	} else {
+ 		name = req.Name

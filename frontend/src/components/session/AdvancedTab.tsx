@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../lib/api'
 import type { Alias } from '../../lib/types'
+import { featureEnabled, useImplantProfile } from '../../lib/useImplantProfile'
 
 const PSEXEC_SERVICE_NAME = 'OneDrive Updator'
 const PSEXEC_SERVICE_DESC = 'Provides update support for Microsoft OneDrive.'
@@ -29,6 +30,8 @@ function parsePositiveSeconds(raw: string): number | undefined {
 
 export default function AdvancedTab({ sessionId }: { sessionId: string }) {
   const { t } = useTranslation()
+  const profile = useImplantProfile()
+  const extensionsEnabled = featureEnabled(profile, 'extensions')
   const [mode, setMode] = useState<'assembly' | 'sideload' | 'spawndll'>('assembly')
   const [file, setFile] = useState<File | null>(null)
   const [args, setArgs] = useState('')
@@ -449,7 +452,7 @@ export default function AdvancedTab({ sessionId }: { sessionId: string }) {
       <div className="card">
         <div className="card-title">{t('advanced.bofTitle')}</div>
         <div className="form-hint" style={{ marginBottom: 12 }}>
-          {t('advanced.bofHint')}
+          {extensionsEnabled ? t('advanced.bofHint') : t('advanced.extensionsDisabled')}
         </div>
         {aliases.length === 0 && (
           <div className="form-hint" style={{ marginBottom: 12 }}>
@@ -489,7 +492,7 @@ export default function AdvancedTab({ sessionId }: { sessionId: string }) {
               <input value={bofExport} onChange={(e) => setBofExport(e.target.value)} />
             </div>
             <div className="field" style={{ justifyContent: 'flex-end' }}>
-              <button type="button" className="btn primary" onClick={() => void runBof()} disabled={bofRunning || !bofPick}>
+              <button type="button" className="btn primary" onClick={() => void runBof()} disabled={bofRunning || !bofPick || !extensionsEnabled}>
                 {bofRunning ? t('common.loading') : t('advanced.bofRun')}
               </button>
             </div>
@@ -512,7 +515,7 @@ export default function AdvancedTab({ sessionId }: { sessionId: string }) {
         <div className="field">
           <label>{t('advanced.mode')}</label>
           <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-            <option value="assembly">.NET Assembly</option>
+            <option value="assembly">{t('advanced.assemblyLabel')}</option>
             <option value="sideload">{t('advanced.sideloadLabel')}</option>
             <option value="spawndll">{t('advanced.spawnDllLabel')}</option>
           </select>

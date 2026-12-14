@@ -47,7 +47,14 @@ func (s *Server) handleFsList(w http.ResponseWriter, r *http.Request) {
 		}
 		path = p
 	}
-	dir, err := c.Ls(id, path)
+	// limit: absent -> default cap; 0 -> no cap ("load all"); n -> cap at n.
+	limit := sliver.DefaultLsLimit()
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
+			limit = n
+		}
+	}
+	dir, err := c.LsLimit(id, path, limit)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return

@@ -55,8 +55,20 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      # The Windows loader tests cross-compile with MinGW; without it they skip
+      # (see skipIfNoMingw in internal/loader/loader_test.go). Install it here so
+      # CI actually exercises the PE path.
+      - name: Install MinGW (Windows loader tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+
       - name: Vet
         run: go vet ./...
 
       - name: Test
         run: go test ./...
+
+      # The offline artifact self-check is the branding gate
+      # (docs/DETECTION_LAB.md); its detector needs a regression test too.
+      - name: Detection self-check tests
+        working-directory: .
+        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v

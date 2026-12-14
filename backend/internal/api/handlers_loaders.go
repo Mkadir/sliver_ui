@@ -22,6 +22,14 @@ type loaderBuildRequest struct {
 	DiskDLL          bool   `json:"disk_dll"`
 	FunctionName     string `json:"function_name"`
 	SignAuthenticode *bool  `json:"sign_authenticode"`
+	// NoCompress embeds the payload raw (debugging / pre-compressed blobs).
+	// Default: deflate + in-memory inflate (first-drop ~3.2 MB instead of ~8.3 MB).
+	NoCompress bool `json:"no_compress"`
+	// ForceGo selects the Go loader even when MinGW is installed.
+	ForceGo bool `json:"force_go"`
+	// EmbedMode picks the MinGW packing: "section" (default, no PE overlay) or
+	// "overlay" (legacy appended trailer). The DLL-drop path is always overlay.
+	EmbedMode string `json:"embed_mode"`
 }
 
 const loaderMaxJSON = 96 << 20
@@ -116,6 +124,9 @@ func (s *Server) handleLoaderBuild(w http.ResponseWriter, r *http.Request) {
 		DLLName:          dllName,
 		Export:           export,
 		SignAuthenticode: req.SignAuthenticode,
+		NoCompress:       req.NoCompress,
+		ForceGo:          req.ForceGo,
+		EmbedMode:        req.EmbedMode,
 	}
 	if err := opts.Normalize(); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())

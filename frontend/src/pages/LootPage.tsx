@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
 import type { LootEntry } from '../lib/types'
 import { base64ToBytes, triggerDownload } from '../lib/binary'
+import { copyText } from '../lib/clipboard'
 import DataTable, { type Column } from '../components/common/DataTable'
 import StatusBadge from '../components/common/StatusBadge'
 import ConfirmDialog from '../components/common/ConfirmDialog'
@@ -203,9 +204,9 @@ export default function LootPage() {
     }
   }
 
-  const copyText = async (text: string, name: string) => {
+  const copyEntryText = async (text: string, name: string) => {
     try {
-      await navigator.clipboard.writeText(text || '')
+      await copyText(text)
       toast.push('success', t('loot.copied', { name }))
     } catch (e) {
       toast.push('error', `${t('common.failed')}: ${(e as Error).message}`)
@@ -369,7 +370,7 @@ export default function LootPage() {
                   <span className="dlabel">{t('loot.credUser')}</span>
                   <div className="drawer-copy">
                     <span className="dvalue mono">{(fullEntry || selected).CredUser || '—'}</span>
-                    <button type="button" className="btn sm" onClick={() => copyText((fullEntry || selected).CredUser || '', t('loot.credUser'))}>
+                    <button type="button" className="btn sm" onClick={() => copyEntryText((fullEntry || selected).CredUser || '', t('loot.credUser'))}>
                       {t('loot.copy')}
                     </button>
                   </div>
@@ -378,7 +379,7 @@ export default function LootPage() {
                   <span className="dlabel">{t('loot.credPassword')}</span>
                   <div className="drawer-copy">
                     <span className="dvalue mono">{(fullEntry || selected).CredPassword || '—'}</span>
-                    <button type="button" className="btn sm" onClick={() => copyText((fullEntry || selected).CredPassword || '', t('loot.credPassword'))}>
+                    <button type="button" className="btn sm" onClick={() => copyEntryText((fullEntry || selected).CredPassword || '', t('loot.credPassword'))}>
                       {t('loot.copy')}
                     </button>
                   </div>
@@ -387,7 +388,7 @@ export default function LootPage() {
                   <span className="dlabel">{t('loot.credApiKey')}</span>
                   <div className="drawer-copy">
                     <span className="dvalue mono">{(fullEntry || selected).CredAPIKey || '—'}</span>
-                    <button type="button" className="btn sm" onClick={() => copyText((fullEntry || selected).CredAPIKey || '', t('loot.credApiKey'))}>
+                    <button type="button" className="btn sm" onClick={() => copyEntryText((fullEntry || selected).CredAPIKey || '', t('loot.credApiKey'))}>
                       {t('loot.copy')}
                     </button>
                   </div>

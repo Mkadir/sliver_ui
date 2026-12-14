@@ -30,6 +30,7 @@ describe('frontend/backend route contract', () => {
   it('every path api.ts calls exists in the backend route table', async () => {
     await Promise.all([
       api.info(),
+      api.implantProfile(),
       api.overview(),
       api.connect({ content: '{}' }),
       api.disconnect(),
@@ -70,6 +71,14 @@ describe('frontend/backend route contract', () => {
       api.implantProfiles(),
       api.saveImplantProfile({ name: 'x', is_beacon: false, config: {} }),
       api.deleteImplantProfile('{name}'),
+      api.inspectDonor({ data_b64: '' }),
+      api.varyDonor({ data_b64: '', seed: 'x' }),
+      api.blendC2Profile({ seed: 'x', preset: 'updater' }),
+      api.opsecScore({}),
+      api.stage0Hardening({ primitive: 'csharp-stub' }),
+      api.buildManifest(5),
+      api.validateC2Profile({}),
+      api.spoofMetadata('{name}', { source_b64: '' }),
       api.socksList(),
       api.socksStart({ session_id: '{id}' }),
       api.socksStop(asNum('{id}')),

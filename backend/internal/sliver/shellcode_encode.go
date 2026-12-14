@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // ShellcodeEncoderInfo describes encoders available for one architecture.
@@ -30,7 +30,7 @@ type ShellcodeEncodeResult struct {
 func (c *Client) ListShellcodeEncoders() ([]ShellcodeEncoderInfo, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	resp, err := c.RPC.ShellcodeEncoderMap(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.ShellcodeEncoderMap(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}

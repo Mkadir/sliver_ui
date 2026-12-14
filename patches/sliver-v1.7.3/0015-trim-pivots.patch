@@ -1,0 +1,199 @@
+diff --git a/implant/sliver/handlers/pivot-handlers.go b/implant/sliver/handlers/pivot-handlers.go
+--- a/implant/sliver/handlers/pivot-handlers.go
++++ b/implant/sliver/handlers/pivot-handlers.go
+@@ -2,140 +2,53 @@
+ 
+ /*
+ 	Sliver Implant Framework
+-	Copyright (C) 2019  Bishop Fox
++	Copyright (C) 2021  Bishop Fox
+ 
+ 	This program is free software: you can redistribute it and/or modify
+ 	it under the terms of the GNU General Public License as published by
+ 	the Free Software Foundation, either version 3 of the License, or
+ 	(at your option) any later version.
+-
+-	This program is distributed in the hope that it will be useful,
+-	but WITHOUT ANY WARRANTY; without even the implied warranty of
+-	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-	GNU General Public License for more details.
+-
+-	You should have received a copy of the GNU General Public License
+-	along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+ 
+-import (
+-	// {{if .Config.Debug}}
+-	"log"
+-	// {{end}}
++// sliverui "trim" build: pivot listeners (TCP / named pipe / peer) are compiled
++// out. Every request answers with an error so the operator RPC fails cleanly;
++// the peer-envelope handler is fire-and-forget and simply drops the envelope.
+ 
+-	"github.com/bishopfox/sliver/implant/sliver/pivots"
++import (
+ 	"github.com/bishopfox/sliver/implant/sliver/transports"
+ 	"github.com/bishopfox/sliver/protobuf/commonpb"
+ 	pb "github.com/bishopfox/sliver/protobuf/sliverpb"
+ 	"google.golang.org/protobuf/proto"
+ )
+ 
+-var (
+-	genericPivotHandlers = map[uint32]TunnelHandler{
+-		pb.MsgPivotListenersReq:     pivotListenersHandler,
+-		pb.MsgPivotStartListenerReq: pivotStartListenerHandler,
+-		pb.MsgPivotStopListenerReq:  pivotStopListenerHandler,
+-		pb.MsgPivotPeerEnvelope:     pivotPeerEnvelopeHandler,
+-	}
+-)
++const pivotDisabled = "pivot listeners are disabled in this implant build"
+ 
+-// GetPivotHandlers - Returns a map of pivot handlers
+-func GetPivotHandlers() map[uint32]TunnelHandler {
+-	return genericPivotHandlers
+-}
+-
+ func pivotListenersHandler(envelope *pb.Envelope, connection *transports.Connection) {
+-	data, _ := proto.Marshal(&pb.PivotListeners{
+-		Listeners: pivots.GetListeners(),
+-		Response:  &commonpb.Response{},
+-	})
+-	connection.Send <- &pb.Envelope{
+-		ID:   envelope.ID,
+-		Data: data,
+-	}
++	data, _ := proto.Marshal(&pb.HkbctJaenolezg{Response: &commonpb.Response{Err: pivotDisabled}})
++	connection.Send <- &pb.Envelope{ID: envelope.ID, Data: data}
+ }
+ 
+ func pivotStartListenerHandler(envelope *pb.Envelope, connection *transports.Connection) {
+-	req := &pb.PivotStartListenerReq{}
+-	resp := &pb.PivotListener{Response: &commonpb.Response{}}
+-	err := proto.Unmarshal(envelope.Data, req)
+-	if err != nil {
+-		resp.Response.Err = err.Error()
+-		data, _ := proto.Marshal(resp)
+-		connection.Send <- &pb.Envelope{
+-			ID:   envelope.ID,
+-			Data: data,
+-		}
+-		return
+-	}
+-
+-	if createListener, ok := pivots.SupportedPivotListeners[req.Type]; ok {
+-		listener, err := createListener(req.BindAddress, connection.Send, req.Options...)
+-		if err != nil {
+-			resp.Response.Err = err.Error()
+-			data, _ := proto.Marshal(resp)
+-			connection.Send <- &pb.Envelope{
+-				ID:   envelope.ID,
+-				Data: data,
+-			}
+-			return
+-		}
+-		go listener.Start()
+-		pivots.AddListener(listener)
+-		data, _ := proto.Marshal(listener.ToProtobuf())
+-		connection.Send <- &pb.Envelope{
+-			ID:   envelope.ID,
+-			Data: data,
+-		}
+-	} else {
+-		resp.Response.Err = "Unsupported pivot listener type"
+-		data, _ := proto.Marshal(resp)
+-		connection.Send <- &pb.Envelope{
+-			ID:   envelope.ID,
+-			Data: data,
+-		}
+-	}
++	data, _ := proto.Marshal(&pb.HkbctJaenolez{Response: &commonpb.Response{Err: pivotDisabled}})
++	connection.Send <- &pb.Envelope{ID: envelope.ID, Data: data}
+ }
+ 
+ func pivotStopListenerHandler(envelope *pb.Envelope, connection *transports.Connection) {
+-	req := &pb.PivotStopListenerReq{}
+-	resp := &pb.PivotListener{Response: &commonpb.Response{}}
+-	err := proto.Unmarshal(envelope.Data, req)
+-	if err != nil {
+-		resp.Response.Err = err.Error()
+-		data, _ := proto.Marshal(resp)
+-		connection.Send <- &pb.Envelope{
+-			ID:   envelope.ID,
+-			Data: data,
+-		}
+-		return
+-	}
+-	pivots.StopListener(req.ID)
+-	pivots.RemoveListener(req.ID)
+-	connection.Send <- &pb.Envelope{
+-		ID:   envelope.ID,
+-		Data: []byte{},
+-	}
++	data, _ := proto.Marshal(&pb.HkbctJaenolez{Response: &commonpb.Response{Err: pivotDisabled}})
++	connection.Send <- &pb.Envelope{ID: envelope.ID, Data: data}
+ }
+ 
+ func pivotPeerEnvelopeHandler(envelope *pb.Envelope, connection *transports.Connection) {
+-	sent, err := pivots.SendToPeer(envelope)
+-	if !sent {
+-		// {{if .Config.Debug}}
+-		log.Printf("Send to peer failed, report peer failure upstream ...")
+-		// {{end}}
+-		errStr := ""
+-		if err != nil {
+-			errStr = err.Error()
+-		}
+-		data, _ := proto.Marshal(&pb.PivotPeerFailure{
+-			PeerID: pivots.MyPeerID,
+-			Type:   pb.PeerFailureType_SEND_FAILURE,
+-			Err:    errStr,
+-		})
+-		connection.Send <- &pb.Envelope{
+-			Type: pb.MsgPivotPeerFailure,
+-			Data: data,
+-		}
++	_ = envelope
++	_ = connection
++}
++
++// GetPivotHandlers - Returns a map of pivot handlers.
++func GetPivotHandlers() map[uint32]TunnelHandler {
++	return map[uint32]TunnelHandler{
++		pb.MsgPivotListenersReq:     pivotListenersHandler,
++		pb.MsgPivotStartListenerReq: pivotStartListenerHandler,
++		pb.MsgPivotStopListenerReq:  pivotStopListenerHandler,
++		pb.MsgPivotPeerEnvelope:     pivotPeerEnvelopeHandler,
+ 	}
+ }
+
+diff --git a/implant/sliver/runner/runner.go b/implant/sliver/runner/runner.go
+--- a/implant/sliver/runner/runner.go
++++ b/implant/sliver/runner/runner.go
+@@ -40,7 +40,6 @@
+ 	"github.com/bishopfox/sliver/implant/sliver/hostuuid"
+ 	"github.com/bishopfox/sliver/implant/sliver/limits"
+ 	"github.com/bishopfox/sliver/implant/sliver/locale"
+-	"github.com/bishopfox/sliver/implant/sliver/pivots"
+ 	"github.com/bishopfox/sliver/implant/sliver/transports"
+ 	"github.com/bishopfox/sliver/implant/sliver/version"
+ 	"github.com/bishopfox/sliver/protobuf/sliverpb"
+@@ -617,8 +616,8 @@
+ 		// {{end}}
+ 		return err
+ 	}
+-	pivots.RestartAllListeners(connection.Send)
+-	defer pivots.StopAllListeners()
++	/* sliverui: pivots trimmed */
++	/* sliverui: pivots trimmed */
+ 	defer connection.Stop()
+ 
+ 	connectionErrors = 0
+@@ -779,7 +778,7 @@
+ 		Filename:          filename,
+ 		ReconnectInterval: int64(transports.GetReconnectInterval()),
+ 		ConfigID:          "{{ .Config.ID }}",
+-		PeerID:            pivots.MyPeerID,
++		PeerID:            0,
+ 		Locale:            locale.GetLocale(),
+ 	}
+ }

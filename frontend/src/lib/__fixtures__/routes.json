@@ -16,6 +16,22 @@
     "pattern": "/api/info"
   },
   {
+    "method": "POST",
+    "pattern": "/api/opsec/score"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/stage0/hardening"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/build-manifest"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/config/implant-profile"
+  },
+  {
     "method": "GET",
     "pattern": "/api/overview"
   },
@@ -34,6 +50,10 @@
   {
     "method": "POST",
     "pattern": "/api/profiles/{name}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/fork/rewrite"
   },
   {
     "method": "GET",
@@ -580,6 +600,14 @@
     "pattern": "/api/http-c2-profiles"
   },
   {
+    "method": "POST",
+    "pattern": "/api/http-c2-profiles/blend"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/http-c2-profiles/validate"
+  },
+  {
     "method": "GET",
     "pattern": "/api/traffic-encoders"
   },
@@ -690,6 +718,14 @@
   {
     "method": "POST",
     "pattern": "/api/implant-builds/{name}/spoof-metadata"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/spoof/inspect"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/spoof/vary"
   },
   {
     "method": "POST",

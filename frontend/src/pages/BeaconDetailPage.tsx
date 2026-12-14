@@ -12,6 +12,7 @@ import DetailDrawer from '../components/common/DetailDrawer'
 import { useToast } from '../components/common/Toast'
 import NotesPanel from '../components/session/NotesPanel'
 import WasmTab from '../components/session/WasmTab'
+import { featureEnabled, useImplantProfile } from '../lib/useImplantProfile'
 import { fmtRelativeTime } from '../lib/time'
 import './pages.css'
 import './session.css'
@@ -52,6 +53,9 @@ export default function BeaconDetailPage() {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const toast = useToast()
+  const profile = useImplantProfile()
+  const screenshotEnabled = featureEnabled(profile, 'screenshot')
+  const wasmEnabled = featureEnabled(profile, 'wasm')
   const [beacon, setBeacon] = useState<Beacon | null>(null)
   const [error, setError] = useState('')
   const [tasks, setTasks] = useState<BeaconTask[]>([])
@@ -380,7 +384,7 @@ export default function BeaconDetailPage() {
                   </div>
                 </div>
               </div>
-              <WasmTab id={beacon.ID} kind="beacon" />
+              {wasmEnabled && <WasmTab id={beacon.ID} kind="beacon" />}
               <div className="card task-queue">
                 <div className="card-title">{t('beacons.tasking')}</div>
                 <div className="form-hint" style={{ marginBottom: 12 }}>
@@ -433,7 +437,8 @@ export default function BeaconDetailPage() {
                       type="button"
                       className="btn"
                       onClick={() => beacon && void queue(() => api.beaconScreenshot(beacon.ID), 'screenshot')}
-                      disabled={queueing}
+                      disabled={queueing || !screenshotEnabled}
+                      title={screenshotEnabled ? undefined : t('beacons.queueScreenshotDisabled')}
                     >
                       {t('beacons.queueScreenshot')}
                     </button>

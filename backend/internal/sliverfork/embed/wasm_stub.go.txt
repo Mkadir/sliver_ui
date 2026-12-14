@@ -1,0 +1,63 @@
+//go:build (windows && (amd64 || 386)) || (darwin && (arm64 || amd64)) || (linux && (amd64 || 386))
+
+package extension
+
+/*
+	Sliver Implant Framework
+	Copyright (C) 2023  Bishop Fox
+
+	This program is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 3 of the License, or
+	(at your option) any later version.
+
+	This program is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License
+	along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+// sliverui "trim" build: Wasm extension support is compiled out.
+//
+// Upstream links the wazero interpreter (megabytes) into *every* implant, even
+// though most operators never execute Wasm extensions. This stub keeps the
+// package API (so the handler/RPC surface still compiles) but returns an error;
+// the linker then drops wazero and its wasi imports from the binary.
+//
+// Detection note: this removes a large, heavily-signatured dependency
+// (wazero / wasi_snapshot_preview1 symbols and strings). It is not packing or
+// obfuscation, so the implant looks *less* like stock Sliver, not more.
+
+import (
+	"errors"
+	"io"
+)
+
+type wasmPipe struct {
+	Reader *io.PipeReader
+	Writer *io.PipeWriter
+}
+
+type WasmExtension struct {
+	Name string
+
+	Stdin  *wasmPipe
+	Stdout *wasmPipe
+	Stderr *wasmPipe
+}
+
+func (w *WasmExtension) IsExecuting() bool { return false }
+
+func (w *WasmExtension) Execute(args []string) (uint32, error) {
+	return 0, errors.New("wasm extensions are disabled in this implant build")
+}
+
+func (w *WasmExtension) Close() error { return nil }
+
+// NewWasmExtension is unavailable in trimmed builds.
+func NewWasmExtension(name string, wasm []byte, memFS map[string][]byte) (*WasmExtension, error) {
+	return nil, errors.New("wasm extensions are disabled in this implant build")
+}

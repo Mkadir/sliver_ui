@@ -419,6 +419,18 @@ nav {
   box-shadow: 0 0 6px rgba(229, 72, 77, 0.45);
 }
 
+/* Reconnecting: the backend supervisor is re-dialing the teamserver. */
+.dot.warn {
+  background: var(--yellow);
+  box-shadow: 0 0 6px rgba(245, 182, 46, 0.45);
+}
+
+/* Keep the offline banner visually distinct from a real disconnect. */
+.offline-banner.reconnecting {
+  background: var(--yellow-bg);
+  color: var(--yellow);
+}
+
 /* ─── Main content ───────────────────────────────────────────── */
 .content {
   flex: 1;

@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // NetConnPivotView is the JSON shape of a single pivot peer connection.
@@ -75,7 +75,7 @@ func (c *Client) PivotSessionListeners(sessionID string) ([]PivotListenerView, e
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	resp, err := c.RPC.PivotSessionListeners(ctx, &cpmfczjv.HkbctJaenolezgNkk{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return nil, err
@@ -97,7 +97,7 @@ func (c *Client) PivotStartListener(sessionID, pivotType, bindAddress string) (P
 	resp, err := c.RPC.PivotStartListener(ctx, &cpmfczjv.HkbctEnwlzDaynerebBgy{
 		Type:        pivotTypeFromString(pivotType),
 		BindAddress: bindAddress,
-		Request:     &commonpb.Request{SessionID: sessionID},
+		Request:     &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return PivotListenerView{}, err
@@ -114,7 +114,7 @@ func (c *Client) PivotStopListener(sessionID string, id uint32) error {
 	defer cancel()
 	_, err := c.RPC.PivotStopListener(ctx, &cpmfczjv.HkbctEnijNeqbczknHya{
 		ID:      id,
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	return err
 }
@@ -163,7 +163,7 @@ func pivotGraphEntryToView(e *clientpb.PivotGraphEntry) PivotGraphEntryView {
 func (c *Client) PivotGraph() (PivotGraphView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	resp, err := c.RPC.PivotGraph(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.PivotGraph(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return PivotGraphView{}, err
 	}

@@ -1,0 +1,27 @@
+package screen
+
+/*
+	Sliver Implant Framework
+	Copyright (C) 2019  Bishop Fox
+
+	This program is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 3 of the License, or
+	(at your option) any later version.
+*/
+
+// sliverui "trim" build: screenshot capture is compiled out.
+//
+// Upstream links the screen capture library + the X11 binding stack into every
+// Linux implant. The handler keeps working; it returns nil, so the UI shows
+// "no screenshot" instead of a PNG.
+
+// Screenshot - unavailable in trimmed builds (returns nil).
+func Screenshot() []byte {
+	return nil
+}
+
+// LinuxCapture - unavailable in trimmed builds (returns nil).
+func LinuxCapture() []byte {
+	return nil
+}

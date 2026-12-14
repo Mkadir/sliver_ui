@@ -1,0 +1,307 @@
+diff --git a/implant/sliver/extension/extension_windows.go b/implant/sliver/extension/extension_windows.go
+--- a/implant/sliver/extension/extension_windows.go
++++ b/implant/sliver/extension/extension_windows.go
+@@ -8,132 +8,41 @@
+ 	it under the terms of the GNU General Public License as published by
+ 	the Free Software Foundation, either version 3 of the License, or
+ 	(at your option) any later version.
+-
+-	This program is distributed in the hope that it will be useful,
+-	but WITHOUT ANY WARRANTY; without even the implied warranty of
+-	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-	GNU General Public License for more details.
+-
+-	You should have received a copy of the GNU General Public License
+-	along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+ 
+-import (
+-	"errors"
+-	"sync"
+-	"syscall"
+-	"unsafe"
++// sliverui "trim" build: in-memory COFF/ELF extension loader is compiled out.
++//
++// Upstream links the in-memory module loader into every Windows implant for the
++// register/call extension commands. The RPC handlers stay, so the UI receives a
++// normal error response instead of a hang.
++//
++// Detection note: removes code (and the in-memory loader strings).
+ 
+-	// {{if .Config.Debug}}
+-	"log"
+-	// {{end}}
++import "errors"
+ 
+-	"github.com/moloch--/memmod"
+-)
++const extDisabled = "in-memory COFF/ELF extensions are disabled in this implant build"
+ 
+-const (
+-	Success = 0
+-	Failure = 1
+-)
+-
++// WindowsExtension - trimmed placeholder.
+ type WindowsExtension struct {
+-	id     string
+-	data   []byte
+-	module *memmod.Module
+-	arch   string
+-	init   string
+-	sync.Mutex
++	id   string
++	arch string
+ }
+ 
+-// NewWindowsExtension - Load a new windows extension
++// NewWindowsExtension - returns a placeholder that refuses to load.
+ func NewWindowsExtension(data []byte, id string, arch string, init string) *WindowsExtension {
+-	return &WindowsExtension{
+-		id:   id,
+-		data: data,
+-		arch: arch,
+-		init: init,
+-	}
++	return &WindowsExtension{id: id, arch: arch}
+ }
+ 
+-// GetID - Get the extension ID
+-func (w *WindowsExtension) GetID() string {
+-	return w.id
+-}
++// GetID - extension identifier.
++func (w *WindowsExtension) GetID() string { return w.id }
+ 
+-// GetArch - Get the extension architecture
+-func (w *WindowsExtension) GetArch() string {
+-	return w.arch
+-}
++// GetArch - extension architecture.
++func (w *WindowsExtension) GetArch() string { return w.arch }
+ 
+-// Load - Load the extension into memory
+-func (w *WindowsExtension) Load() error {
+-	var err error
+-	if len(w.data) == 0 {
+-		return errors.New("{{if .Config.Debug}} extension data is empty {{end}}")
+-	}
+-	w.Lock()
+-	defer w.Unlock()
+-	w.module, err = memmod.LoadLibrary(w.data)
+-	if err != nil {
+-		return err
+-	}
+-	if w.init != "" {
+-		initProc, errInit := w.module.ProcAddressByName(w.init)
+-		if errInit == nil {
+-			// {{if .Config.Debug}}
+-			log.Printf("Calling %s\n", w.init)
+-			// {{end}}
+-			syscall.Syscall(initProc, 0, 0, 0, 0)
+-		} else {
+-			return errInit
+-		}
+-	}
+-	return nil
+-}
++// Load - unavailable in trimmed builds.
++func (w *WindowsExtension) Load() error { return errors.New(extDisabled) }
+ 
+-// Call - Call an extension export
++// Call - unavailable in trimmed builds.
+ func (w *WindowsExtension) Call(export string, arguments []byte, onFinish func([]byte)) error {
+-	var (
+-		argumentsPtr  uintptr
+-		argumentsSize uintptr
+-	)
+-	if w.module == nil {
+-		return errors.New("{{if .Config.Debug}} module not loaded {{end}}")
+-	}
+-	callback := syscall.NewCallback(newWindowsExtensionCallback(onFinish))
+-	exportPtr, err := w.module.ProcAddressByName(export)
+-	if err != nil {
+-		return err
+-	}
+-	if len(arguments) > 0 {
+-		argumentsPtr = uintptr(unsafe.Pointer(&arguments[0]))
+-		argumentsSize = uintptr(uint32(len(arguments)))
+-	}
+-	// {{if .Config.Debug}}
+-	log.Printf("Calling %s, arguments addr: 0x%08x, args size: %08x\n", export, argumentsPtr, argumentsSize)
+-	// {{end}}
+-	// The extension API must respect the following prototype:
+-	// int Run(buffer char*, bufferSize uint32_t, goCallback callback)
+-	// where goCallback = int(char *, int)
+-	w.Lock()
+-	defer w.Unlock()
+-	_, _, errNo := syscall.Syscall(exportPtr, 3, argumentsPtr, argumentsSize, callback)
+-	if errNo != 0 {
+-		return errors.New(errNo.Error())
+-	}
+-
+-	return nil
++	return errors.New(extDisabled)
+ }
+-
+-func newWindowsExtensionCallback(onFinish func([]byte)) func(data uintptr, dataLen uintptr) uintptr {
+-	// extensionCallback takes a buffer (char *) and its size (int) as parameters
+-	// so we can pass data back to the Go process from the loaded DLL
+-	return func(data uintptr, dataLen uintptr) uintptr {
+-		outDataSize := int(dataLen)
+-		outBytes := unsafe.Slice((*byte)(unsafe.Pointer(data)), outDataSize)
+-		if dataLen > 0 {
+-			onFinish(outBytes)
+-		}
+-		return Success
+-	}
+-}
+
+diff --git a/implant/sliver/extension/extension_darwin.go b/implant/sliver/extension/extension_darwin.go
+--- a/implant/sliver/extension/extension_darwin.go
++++ b/implant/sliver/extension/extension_darwin.go
+@@ -8,123 +8,39 @@
+ 	it under the terms of the GNU General Public License as published by
+ 	the Free Software Foundation, either version 3 of the License, or
+ 	(at your option) any later version.
+-
+-	This program is distributed in the hope that it will be useful,
+-	but WITHOUT ANY WARRANTY; without even the implied warranty of
+-	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-	GNU General Public License for more details.
+-
+-	You should have received a copy of the GNU General Public License
+-	along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+ 
+-import (
+-	"bytes"
+-	"runtime"
+-	"sync"
+-	"unsafe"
++// sliverui "trim" build: in-memory Mach-O extension loader is compiled out.
++//
++// Upstream links the Mach-O in-memory loader into every macOS implant for the
++// register/call extension commands. The RPC handlers stay, so the UI receives a
++// normal error response instead of a hang.
+ 
+-	// {{if .Config.Debug}}
+-	"log"
+-	// {{end}}
++import "errors"
+ 
+-	"github.com/Binject/universal"
+-)
++const extDisabled = "in-memory Mach-O extensions are disabled in this implant build"
+ 
++// DarwinExtension - trimmed placeholder.
+ type DarwinExtension struct {
+-	id          string
+-	data        []byte
+-	module      *universal.Library
+-	arch        string
+-	serverStore bool
+-	init        string
+-	sync.Mutex
++	id   string
++	arch string
+ }
+ 
+-type extensionArguments struct {
+-	inDataSize  uintptr
+-	inDataBuff  uintptr
+-	outDataSize uintptr
+-	outDataBuff uintptr
+-}
+-
++// NewDarwinExtension - returns a placeholder that refuses to load.
+ func NewDarwinExtension(data []byte, id string, arch string, init string) *DarwinExtension {
+-	return &DarwinExtension{
+-		id:   id,
+-		data: data,
+-		arch: arch,
+-		init: init,
+-	}
++	return &DarwinExtension{id: id, arch: arch}
+ }
+ 
+-func (d *DarwinExtension) GetID() string {
+-	return d.id
+-}
++// GetID - extension identifier.
++func (d *DarwinExtension) GetID() string { return d.id }
+ 
+-func (d *DarwinExtension) GetArch() string {
+-	return d.arch
+-}
++// GetArch - extension architecture.
++func (d *DarwinExtension) GetArch() string { return d.arch }
+ 
+-func (d *DarwinExtension) Load() error {
+-	var err error
+-	d.Lock()
+-	defer d.Unlock()
+-	loader, err := universal.NewLoader()
+-	if err != nil {
+-		return err
+-	}
+-	d.module, err = loader.LoadLibrary(d.id, &d.data)
+-	if err != nil {
+-		return err
+-	}
+-	if d.init != "" {
+-		if _, errInit := d.module.Call(d.init); errInit != nil {
+-			return errInit
+-		}
+-	}
+-	return nil
+-}
++// Load - unavailable in trimmed builds.
++func (d *DarwinExtension) Load() error { return errors.New(extDisabled) }
+ 
++// Call - unavailable in trimmed builds.
+ func (d *DarwinExtension) Call(export string, arguments []byte, onFinish func([]byte)) error {
+-	// We currently have 2 issues with Darwin extensions:
+-	// - cppgo (used by universal) fucks up when calling a function with more than 1 argument
+-	// - we don't have Go callback support for the loaded extension,
+-	// so we have to wait for the call to finish to get the results
+-	// To circumvent these issues, we pass the extensionArguments structure
+-	// as the only argument to the call, so we can pass args in and extract
+-	// the result at the same time.
+-	runtime.LockOSThread()
+-	defer runtime.UnlockOSThread()
+-	extArgs := extensionArguments{}
+-	if len(arguments) > 0 {
+-		extArgs.inDataBuff = uintptr(unsafe.Pointer(&arguments[0]))
+-		extArgs.inDataSize = uintptr(uint64(len(arguments)))
+-	}
+-	// {{if .Config.Debug}}
+-	log.Printf("Calling %s, arg size: %d\n", export, extArgs.inDataSize)
+-	// {{end}}
+-	d.Lock()
+-	defer d.Unlock()
+-	_, err := d.module.Call(export, uintptr(unsafe.Pointer(&extArgs)))
+-	if err != nil {
+-		return err
+-	}
+-	// {{if .Config.Debug}}
+-	log.Printf("%s done!\n", export)
+-	// {{end}}
+-	outData := new(bytes.Buffer)
+-	outDataSize := int(extArgs.outDataSize)
+-	// {{if .Config.Debug}}
+-	log.Printf("Out data size: %d\n", outDataSize)
+-	// {{end}}
+-	for i := 0; i < outDataSize; i++ {
+-		b := (*byte)(unsafe.Pointer(uintptr(i) + extArgs.outDataBuff))
+-		outData.WriteByte(*b)
+-	}
+-	// We currently don't have a way to trigger a callback
+-	// in the loaded code for Darwin.
+-	if outData.Len() > 0 {
+-		onFinish(outData.Bytes())
+-	}
+-	return nil
++	return errors.New(extDisabled)
+ }
+

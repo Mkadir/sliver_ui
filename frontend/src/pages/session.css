@@ -150,6 +150,13 @@
   flex-shrink: 0;
 }
 
+/* Lite implant profile: the backing code is compiled out of the implant. */
+.tab:disabled,
+.tab.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* hover 加微背景提示,让用户感知可点击 */
 .tab:hover {
   color: var(--text);

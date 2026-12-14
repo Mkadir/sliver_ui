@@ -1,0 +1,46 @@
+package extension
+
+/*
+	Sliver Implant Framework
+	Copyright (C) 2021  Bishop Fox
+
+	This program is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 3 of the License, or
+	(at your option) any later version.
+*/
+
+// sliverui "trim" build: in-memory Mach-O extension loader is compiled out.
+//
+// Upstream links the Mach-O in-memory loader into every macOS implant for the
+// register/call extension commands. The RPC handlers stay, so the UI receives a
+// normal error response instead of a hang.
+
+import "errors"
+
+const extDisabled = "in-memory Mach-O extensions are disabled in this implant build"
+
+// DarwinExtension - trimmed placeholder.
+type DarwinExtension struct {
+	id   string
+	arch string
+}
+
+// NewDarwinExtension - returns a placeholder that refuses to load.
+func NewDarwinExtension(data []byte, id string, arch string, init string) *DarwinExtension {
+	return &DarwinExtension{id: id, arch: arch}
+}
+
+// GetID - extension identifier.
+func (d *DarwinExtension) GetID() string { return d.id }
+
+// GetArch - extension architecture.
+func (d *DarwinExtension) GetArch() string { return d.arch }
+
+// Load - unavailable in trimmed builds.
+func (d *DarwinExtension) Load() error { return errors.New(extDisabled) }
+
+// Call - unavailable in trimmed builds.
+func (d *DarwinExtension) Call(export string, arguments []byte, onFinish func([]byte)) error {
+	return errors.New(extDisabled)
+}

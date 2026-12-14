@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // HTTPC2ProfileView is a JSON-friendly HTTP C2 profile summary / full document.
@@ -24,7 +26,7 @@ type HTTPC2ProfileView struct {
 func (c *Client) ListHTTPC2Profiles() ([]HTTPC2ProfileView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	resp, err := c.RPC.GetHTTPC2Profiles(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.GetHTTPC2Profiles(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -71,6 +73,8 @@ type SaveHTTPC2ProfileRequest struct {
 }
 
 // SaveHTTPC2Profile stores an HTTP C2 profile on the server.
+// Overwrite=true updates an existing profile and fails with NotFound otherwise
+// (upstream semantics); use UpsertHTTPC2Profile for editor saves.
 func (c *Client) SaveHTTPC2Profile(cfg *clientpb.HTTPC2Config, overwrite bool) error {
 	if cfg == nil || cfg.Name == "" {
 		return fmt.Errorf("config.name is required")
@@ -81,6 +85,31 @@ func (c *Client) SaveHTTPC2Profile(cfg *clientpb.HTTPC2Config, overwrite bool) e
 		Overwrite: overwrite,
 		C2Config:  cfg,
 	})
+	return err
+}
+
+// UpsertHTTPC2Profile saves a profile by name, creating it when the name is new
+// and updating it in place when it already exists.
+//
+// Sliver's SaveHTTPC2Profile treats Overwrite=true as "update an existing
+// profile" and answers NotFound when the name is unknown (and AlreadyExists for
+// a create of a known name), so the editor's single "Save" button has to map to
+// one or the other. Try update first (the common case after the first save) and
+// fall back to create; both RPC errors are unambiguous, so a race cannot loop.
+func (c *Client) UpsertHTTPC2Profile(cfg *clientpb.HTTPC2Config) error {
+	if cfg == nil || cfg.Name == "" {
+		return fmt.Errorf("config.name is required")
+	}
+	err := c.SaveHTTPC2Profile(cfg, true)
+	if err == nil {
+		return nil
+	}
+	switch status.Code(err) {
+	case codes.NotFound: // no such profile yet
+		return c.SaveHTTPC2Profile(cfg, false)
+	case codes.AlreadyExists: // created between our attempt and the check
+		return c.SaveHTTPC2Profile(cfg, true)
+	}
 	return err
 }
 

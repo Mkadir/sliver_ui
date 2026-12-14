@@ -9,9 +9,11 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
+	"sliverui/internal/loader"
 	"sliverui/internal/operator"
 	"sliverui/internal/sliver"
 )
@@ -24,14 +26,37 @@ type Server struct {
 	auth    *AuthGate
 	store   *operator.Store
 	reactID int
+
+	// dial is sliver.Connect; injectable for tests.
+	dial func(*sliver.ProfileConfig) (*sliver.Client, error)
+
+	// Auto-reconnect state (see reconnect.go).
+	profileMu      sync.Mutex
+	profileName    string
+	profileContent string
+
+	statusMu sync.Mutex
+	status   connStatus
+
+	pingMu      sync.Mutex
+	pingAt      time.Time
+	pingVersion string
+	pingErr     error
+
+	supOnce sync.Once
 }
 
 // New creates an API server.
 func New() *Server {
-	return &Server{
+	s := &Server{
 		auth:  NewAuthGateFromEnv(),
 		store: operator.Open(operator.DefaultDir(), operator.CLIReactionsPath()),
+		dial:  sliver.Connect,
 	}
+	// Keep the link alive: probe every 5 s, re-dial from the remembered profile
+	// with exponential backoff when the teamserver restarts or the network blips.
+	s.startSupervisor()
+	return s
 }
 
 func (s *Server) Client() *sliver.Client {
@@ -64,6 +89,7 @@ func (s *Server) SetClient(c *sliver.Client) {
 	if s.client == c {
 		s.hub = hub
 		s.mu.Unlock()
+		s.setConnStatus(connStatus{State: stateConnected, Updated: time.Now()})
 		s.watchReactions(hub, c)
 		return
 	}
@@ -144,11 +170,19 @@ func (s *Server) apiRoutes() []route {
 		{"GET", "/api/auth/me", s.auth.handleMe},
 
 		{"GET", "/api/info", s.handleInfo},
+		{"POST", "/api/opsec/score", s.handleOpsecScore},
+		{"POST", "/api/stage0/hardening", s.handleStage0Hardening},
+		{"GET", "/api/build-manifest", s.handleBuildManifest},
+		{"GET", "/api/config/implant-profile", s.handleImplantProfile},
 		{"GET", "/api/overview", s.handleOverview},
 		{"POST", "/api/connect", s.handleConnect},
 		{"POST", "/api/disconnect", s.handleDisconnect},
 		{"GET", "/api/profiles", s.handleListProfiles},
 		{"POST", "/api/profiles/{name}", s.handleUseProfile},
+
+		// Fork / rebrand tooling (sliverpatch wrapper). api.forkRewrite() in the
+		// frontend calls this; it used to be missing from the table.
+		{"POST", "/api/fork/rewrite", s.handleForkRewrite},
 
 		{"GET", "/api/sessions", s.handleSessions},
 		{"POST", "/api/sessions/{id}/kill", s.handleKillSession},
@@ -299,6 +333,8 @@ func (s *Server) apiRoutes() []route {
 		{"GET", "/api/http-c2-profiles", s.handleListHTTPC2Profiles},
 		{"GET", "/api/http-c2-profiles/{name}", s.handleGetHTTPC2Profile},
 		{"POST", "/api/http-c2-profiles", s.handleSaveHTTPC2Profile},
+		{"POST", "/api/http-c2-profiles/blend", s.handleBlendHTTPC2Profile},
+		{"POST", "/api/http-c2-profiles/validate", s.handleValidateHTTPC2Profile},
 		{"GET", "/api/traffic-encoders", s.handleListTrafficEncoders},
 		{"POST", "/api/traffic-encoders", s.handleAddTrafficEncoder},
 		{"DELETE", "/api/traffic-encoders/{name}", s.handleRemoveTrafficEncoder},
@@ -330,6 +366,8 @@ func (s *Server) apiRoutes() []route {
 		{"POST", "/api/armory/install", s.handleArmoryInstall},
 		{"POST", "/api/generate", s.handleGenerate},
 		{"POST", "/api/implant-builds/{name}/spoof-metadata", s.handleSpoofMetadata},
+		{"POST", "/api/spoof/inspect", s.handleSpoofInspect},
+		{"POST", "/api/spoof/vary", s.handleSpoofVary},
 		{"POST", "/api/listeners", s.handleListeners},
 		{"DELETE", "/api/listeners/{id}", s.handleStopListener},
 	}
@@ -393,9 +431,42 @@ func (r *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return nil, nil, fmt.Errorf("response writer does not support hijacking")
 }
 
+// highNoiseRoutes are the session actions that produce the loudest telemetry
+// (layer 5 in docs/EVASION_REALITY.md): LSASS/token access, process injection,
+// service creation on a remote host. The API already logs every mutating call;
+// these get an explicit HIGH-NOISE tag so an operator can grep the audit trail
+// and so "why did this host light up" has an answer.
+var highNoiseRoutes = []string{
+	"/process-dump",
+	"/getsystem",
+	"/psexec",
+	"/make-token",
+	"/impersonate",
+	"/rev-to-self",
+	"/execute-token",
+	"/runas",
+	"/migrate",
+	"/spawn-dll",
+	"/sideload",
+	"/exec-assembly",
+	"/privs",
+	"/token-owner",
+}
+
+// isHighNoise reports whether the request path is one of the loud actions.
+func isHighNoise(path string) bool {
+	for _, suffix := range highNoiseRoutes {
+		if strings.HasSuffix(path, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
 // withLogging mirrors every API request into the app log (sliver-ui.log on
 // Windows). Mutating methods are tagged so destructive operations (generate,
-// kill, delete, start/stop jobs, ...) form a lightweight audit trail.
+// kill, delete, start/stop jobs, ...) form a lightweight audit trail; the
+// loudest ones additionally carry HIGH-NOISE.
 func withLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -404,6 +475,9 @@ func withLogging(next http.Handler) http.Handler {
 		op := "GET"
 		if r.Method != http.MethodGet && r.Method != http.MethodOptions {
 			op = "MUTATE"
+			if isHighNoise(r.URL.Path) {
+				op = "MUTATE HIGH-NOISE"
+			}
 		}
 		log.Printf("[api] %s %s %s -> %d (%s)", op, r.Method, r.URL.Path, rec.status, time.Since(start))
 	})
@@ -424,17 +498,18 @@ func withCORS(next http.Handler) http.Handler {
 
 func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 	hosts := callbackHostSuggestions()
-	c := s.Client()
-	if c == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"connected": false, "callback_hosts": hosts})
-		return
-	}
-	ver, err := c.Version()
-	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"connected": false, "error": err.Error(), "callback_hosts": hosts})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"connected": true, "version": ver, "callback_hosts": hosts})
+	info := s.connInfo()
+	goOK, mingwOK := loader.ToolchainStatus()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"connected":      info.Connected,
+		"state":          info.State,
+		"version":        info.Version,
+		"error":          info.Error,
+		"attempts":       info.Attempts,
+		"callback_hosts": hosts,
+		// Loader compilers available on the UI host (not the teamserver).
+		"tools": map[string]bool{"go": goOK, "mingw": mingwOK},
+	})
 }
 
 // callbackHostSuggestions lists non-loopback IPv4 addresses on this host so
@@ -557,7 +632,11 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	client, err := sliver.Connect(cfg)
+	// Remember the credentials before dialing: if the teamserver is not up yet the
+	// supervisor keeps retrying in the background instead of making the operator
+	// click "connect" again later.
+	s.RememberProfile("", req.Content)
+	client, err := s.dial(cfg)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -567,6 +646,9 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDisconnect(w http.ResponseWriter, r *http.Request) {
+	// Explicit disconnect: forget the profile so the supervisor does not fight
+	// the operator by reconnecting behind their back.
+	s.ForgetProfile()
 	s.ClearClient()
 	writeJSON(w, http.StatusOK, map[string]bool{"success": true})
 }
@@ -586,7 +668,8 @@ func (s *Server) handleUseProfile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	client, err := sliver.Connect(cfg)
+	s.RememberProfile(name, "")
+	client, err := s.dial(cfg)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -681,7 +764,16 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	if _, err := s.ensureHTTPC2Profile(c, &req); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	result, err := c.GenerateImplantWithHub(&req, s.eventHub())
+	if err == nil {
+		if warns := recordBuild(&req, result); len(warns) > 0 {
+			result["manifest_warnings"] = warns
+		}
+	}
 	if err != nil {
 		if errors.Is(err, sliver.ErrDefaultHTTPC2) {
 			writeErr(w, http.StatusBadRequest, err.Error())
@@ -740,7 +832,7 @@ func (s *Server) handleListeners(w http.ResponseWriter, r *http.Request) {
 		LongPollJitter:  req.LongPollJitter,
 	})
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
+		writeErr(w, http.StatusInternalServerError, listenerBindErr(addr, port, err).Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "job_id": jobID})

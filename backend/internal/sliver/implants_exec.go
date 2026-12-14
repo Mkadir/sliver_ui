@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // Backdoor plants a payload in a file on the session (Windows only).
@@ -16,7 +16,7 @@ func (c *Client) Backdoor(sessionID, filePath, profileName string) error {
 	resp, err := c.RPC.Backdoor(ctx, &clientpb.BackdoorReq{
 		FilePath:    filePath,
 		ProfileName: profileName,
-		Request:     &commonpb.Request{SessionID: sessionID},
+		Request:     &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err
@@ -39,7 +39,7 @@ func (c *Client) HijackDLL(sessionID, referenceDLLPath, targetLocation string, r
 		ReferenceDLL:     referenceDLL,
 		TargetDLL:        targetDLL,
 		ProfileName:      profileName,
-		Request:          &commonpb.Request{SessionID: sessionID},
+		Request:          &mmqembjv.Request{SessionID: sessionID},
 	})
 	if err != nil {
 		return err

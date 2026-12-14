@@ -21,6 +21,7 @@ import type {
   QueuedTask,
   SocksProxy,
   ImplantProfile,
+  ImplantFeatureProfile,
   ServerInfo,
   OverviewData,
   LootEntry,
@@ -82,6 +83,8 @@ export const api = {
 
   info: () => request<ServerInfo>('/info'),
 
+  implantProfile: () => request<ImplantFeatureProfile>('/config/implant-profile'),
+
   overview: () => request<OverviewData>('/overview'),
 
   connect: (config: { content: string }) =>
@@ -129,6 +132,22 @@ export const api = {
       body: JSON.stringify({ implant_name: name, ...body }),
     }),
 
+  // Describe a donor PE before cloning its .rsrc (version info / manifest / icons)
+  // onto an implant: warnings tell the operator when cloning would make the
+  // artifact *more* suspicious (elevation manifest, unsigned donor, no resources).
+  inspectDonor: (body: { data_b64: string }) =>
+    request<import('./types').DonorReport>('/spoof/inspect', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  // Rewrite the donor's FileVersion/ProductVersion tail in place (same length)
+  // so builds cloning one donor do not share identical version metadata.
+  varyDonor: (body: { data_b64: string; seed: string }) =>
+    request<{ data_b64: string; changes: { key: string; old: string; new: string }[] }>(
+      '/spoof/vary',
+      { method: 'POST', body: JSON.stringify(body) },
+    ),
+
   startListener: (job: {
     type: string
     addr: string
@@ -143,12 +162,39 @@ export const api = {
   }) => request<{ success: boolean }>('/listeners', { method: 'POST', body: JSON.stringify(job) }),
 
   httpC2Profiles: () => request<{ profiles: HTTPC2Profile[] }>('/http-c2-profiles'),
+  // OPSEC scorecard for a planned build (offline: no teamserver call).
+  opsecScore: (input: Record<string, unknown>) =>
+    request<import('./types').OpsecReport>('/opsec/score', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  // Local build records: name, sha256, size and the score at build time.
+  buildManifest: (limit = 25) =>
+    request<{ builds: import('./types').BuildManifestEntry[] }>(`/build-manifest?limit=${limit}`),
+  // Delivery (stage-0) check: presets + assessment for the chosen primitive.
+  stage0Hardening: (input: Record<string, unknown>) =>
+    request<{ report: import('./types').Stage0Report; presets: import('./types').Stage0Preset[] }>(
+      '/stage0/hardening',
+      { method: 'POST', body: JSON.stringify(input) },
+    ),
   httpC2Profile: (name: string) =>
     request<HTTPC2Profile>(`/http-c2-profiles/${encodeURIComponent(name)}`),
   saveHttpC2Profile: (config: unknown, overwrite = true) =>
     request<{ success: boolean }>('/http-c2-profiles', {
       method: 'POST',
       body: JSON.stringify({ overwrite, config }),
+    }),
+  // Generate a non-stock profile (deterministic for a seed) + its warnings.
+  blendC2Profile: (body: { seed?: string; preset?: string }) =>
+    request<{ config: unknown; warnings: string[]; presets: string[]; preset: string }>(
+      '/http-c2-profiles/blend',
+      { method: 'POST', body: JSON.stringify(body) },
+    ),
+  // Why a profile would still be detectable (structural + stock-default check).
+  validateC2Profile: (config: unknown) =>
+    request<{ warnings: string[] }>('/http-c2-profiles/validate', {
+      method: 'POST',
+      body: JSON.stringify({ config }),
     }),
   trafficEncoders: () => request<{ encoders: TrafficEncoder[] }>('/traffic-encoders'),
   addTrafficEncoder: (name: string, wasmB64: string, skipTests = false) =>
@@ -279,9 +325,12 @@ export const api = {
   socksStop: (id: number) => request<{ success: boolean }>(`/socks/${id}`, { method: 'DELETE' }),
 
   // --- Filesystem ---
-  fsList: (sessionId: string, path?: string) => {
-    const q = path ? `?path=${encodeURIComponent(path)}` : ''
-    return request<DirView>(`/sessions/${sessionId}/fs${q}`)
+  fsList: (sessionId: string, path?: string, limit?: number) => {
+    const params = new URLSearchParams()
+    if (path) params.set('path', path)
+    if (limit !== undefined) params.set('limit', String(limit))
+    const q = params.toString()
+    return request<DirView>(`/sessions/${sessionId}/fs${q ? `?${q}` : ''}`)
   },
   fsPwd: (sessionId: string) => request<{ Path: string }>(`/sessions/${sessionId}/fs/pwd`),
   fsCd: (sessionId: string, path: string) =>

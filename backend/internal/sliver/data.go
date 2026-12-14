@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -70,7 +70,7 @@ func unixTimeString(sec int64) string {
 func (c *Client) Sessions() ([]SessionView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	resp, err := c.RPC.GetSessions(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.GetSessions(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +88,7 @@ func (c *Client) Sessions() ([]SessionView, error) {
 func (c *Client) Beacons() ([]BeaconView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	resp, err := c.RPC.GetBeacons(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.GetBeacons(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +121,7 @@ func (c *Client) Beacon(id string) (*BeaconView, error) {
 func (c *Client) Jobs() ([]JobView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	resp, err := c.RPC.GetJobs(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.GetJobs(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +289,7 @@ func eventToView(e *clientpb.Event) EventView {
 func (c *Client) Events() ([]EventView, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	stream, err := c.RPC.Events(ctx, &commonpb.Empty{})
+	stream, err := c.RPC.Events(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}

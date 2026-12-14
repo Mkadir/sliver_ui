@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // LootView is the JSON shape of a loot entry.
@@ -75,13 +75,13 @@ func (c *Client) LootAll() ([]LootView, error) {
 
 	out := make([]LootView, 0)
 
-	resp, err := c.RPC.LootAll(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.LootAll(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, lootListToViews(resp.GetLoot(), false)...)
 
-	creds, err := c.RPC.Creds(ctx, &commonpb.Empty{})
+	creds, err := c.RPC.Creds(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return out, err
 	}
@@ -170,7 +170,7 @@ func (c *Client) findCred(id string) (*clientpb.Credential, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	resp, err := c.RPC.Creds(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.Creds(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +231,7 @@ func (c *Client) LootAdd(req *LootAddRequest) (string, error) {
 		loot := &clientpb.Loot{
 			Name:     req.Name,
 			FileType: fileType,
-			File:     &commonpb.File{Name: req.FileName, Data: data},
+			File:     &mmqembjv.File{Name: req.FileName, Data: data},
 		}
 		resp, err := c.RPC.LootAdd(ctx, loot)
 		if err != nil {

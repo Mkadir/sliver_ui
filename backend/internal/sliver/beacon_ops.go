@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
-	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
+	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
 // BeaconTaskView is the JSON shape of a beacon task.
@@ -189,7 +189,7 @@ func (c *Client) SpsicEwekckv(sessionID string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_, err := c.RPC.SpsicEwekckv(ctx, &cpmfczjv.SpsicEwekckv{
-		Request: &commonpb.Request{SessionID: sessionID},
+		Request: &mmqembjv.Request{SessionID: sessionID},
 	})
 	return err
 }
@@ -198,7 +198,7 @@ func (c *Client) SpsicEwekckv(sessionID string) error {
 func (c *Client) MonitorStart() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	resp, err := c.RPC.MonitorStart(ctx, &commonpb.Empty{})
+	resp, err := c.RPC.MonitorStart(ctx, &mmqembjv.Empty{})
 	if err != nil {
 		return err
 	}
@@ -212,7 +212,7 @@ func (c *Client) MonitorStart() error {
 func (c *Client) MonitorStop() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_, err := c.RPC.MonitorStop(ctx, &commonpb.Empty{})
+	_, err := c.RPC.MonitorStop(ctx, &mmqembjv.Empty{})
 	return err
 }
 

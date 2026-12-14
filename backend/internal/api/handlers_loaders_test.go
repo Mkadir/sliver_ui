@@ -88,7 +88,7 @@ func TestLoaderBuildCompilesLinux(t *testing.T) {
 	if len(raw) < 4 || raw[0] != 0x7f || raw[1] != 'E' {
 		t.Fatalf("expected ELF, got %d bytes", len(raw))
 	}
-	if out["filename"] != "lab_loader" {
+	if out["filename"] != "lab_updater" {
 		t.Fatalf("filename = %v", out["filename"])
 	}
 }
