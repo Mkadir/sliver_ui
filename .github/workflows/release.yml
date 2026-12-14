@@ -55,6 +55,18 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      # go.mod replaces github.com/bishopfox/sliver with ../third_party/sliver
+      # (gitignored); clone and patch it exactly like the Dockerfile does.
+      - name: Prepare patched Sliver sources
+        run: |
+          bash scripts/fetch-sliver.sh
+          rm -rf third_party/sliver/.git
+          seed="$(tr -d ' \n' < patches/sliver-v1.7.3/seed.hex)"
+          cd backend
+          go run ./cmd/sliverpatch -root ../third_party/sliver -generator -proto -proto-pkg \
+            -seed "$seed" -needles ../patches/sliver-v1.7.3/proto-idents.json > /tmp/patch-report.json
+          grep -q 'strip-without-garble' /tmp/patch-report.json
+
       - name: Build binary
         working-directory: backend
         env:

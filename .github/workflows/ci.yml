@@ -55,6 +55,19 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      # backend/go.mod has `replace github.com/bishopfox/sliver => ../third_party/sliver`
+      # and imports the proto-morphed packages, so a bare checkout cannot even vet.
+      # Mirror the Dockerfile: clone v1.7.3, then apply the generator/proto patches.
+      - name: Prepare patched Sliver sources
+        run: |
+          bash scripts/fetch-sliver.sh
+          rm -rf third_party/sliver/.git
+          seed="$(tr -d ' \n' < patches/sliver-v1.7.3/seed.hex)"
+          cd backend
+          go run ./cmd/sliverpatch -root ../third_party/sliver -generator -proto -proto-pkg \
+            -seed "$seed" -needles ../patches/sliver-v1.7.3/proto-idents.json > /tmp/patch-report.json
+          grep -q 'strip-without-garble' /tmp/patch-report.json
+
       # The Windows loader tests cross-compile with MinGW; without it they skip
       # (see skipIfNoMingw in internal/loader/loader_test.go). Install it here so
       # CI actually exercises the PE path.
