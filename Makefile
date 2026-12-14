@@ -10,7 +10,7 @@ ifeq ($(GOOS),windows)
 GO_LDFLAGS += -H=windowsgui
 endif
 
-.PHONY: all frontend-build backend-build build test vet run dev clean sliver-server sliverpatch pack-bundle docker-build docker-up docker-teamserver-up docker-teamserver-full docker-teamserver-mingw docker-down docker-logs detect-scan detect-diff
+.PHONY: all frontend-build backend-build build test vet run dev up clean sliver-server sliverpatch pack-bundle docker-build docker-up docker-teamserver-up docker-teamserver-full docker-teamserver-mingw docker-down docker-logs detect-scan detect-diff
 
 all: build
 
@@ -102,6 +102,29 @@ docker-build-loaders: docker-build
 docker-up:
 	@if [ ! -f .env ] && [ -f .env.example ]; then cp .env.example .env; echo "[*] wrote .env from .env.example — edit SLIVER_UI_PASS"; fi
 	docker compose up -d --build
+
+## up: first run on a fresh host — build the images, start the teamserver, wait
+## for the operator profile it writes, then start the UI already connected.
+##   git clone <repo> && cd sliver_ui && make up
+## Prints the UI URL and the generated password (written to .env).
+up:
+	@if [ ! -f .env ]; then \
+		cp .env.example .env; \
+		pw=$$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))'); \
+		sed -i.bak "s|^SLIVER_UI_PASS=.*|SLIVER_UI_PASS=$$pw|" .env && rm -f .env.bak; \
+		echo "[*] wrote .env with a random SLIVER_UI_PASS: $$pw"; \
+	fi
+	docker compose --profile teamserver up -d --build sliver-teamserver
+	@bash scripts/wait-profile.sh
+	@profile=$$(bash scripts/wait-profile.sh | head -1); \
+		if ! grep -qE '^SLIVER_PROFILE=.+' .env; then \
+			sed -i.bak "s|^SLIVER_PROFILE=.*|SLIVER_PROFILE=$$profile|" .env && rm -f .env.bak; \
+			echo "[*] SLIVER_PROFILE=$$profile (written to .env)"; \
+		fi
+	docker compose up -d --build sliver-ui
+	@port=$$(grep -E '^SLIVER_UI_PORT=' .env | cut -d= -f2); user=$$(grep -E '^SLIVER_UI_USER=' .env | cut -d= -f2); \
+		echo; echo "[*] UI: http://localhost:$${port:-8080}  (login $$user / SLIVER_UI_PASS from .env)"; \
+		sleep 3; docker compose ps --format 'table {{.Name}}\t{{.Status}}'
 
 ## docker-teamserver-up: start the optional patched teamserver too (slow first build).
 docker-teamserver-up:

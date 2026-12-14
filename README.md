@@ -78,6 +78,31 @@ Community PRs that advance these items are especially welcome.
 
 ## Quick start
 
+### One command from a fresh clone (Docker)
+
+Everything runs in containers, including a patched Sliver v1.7.3 teamserver —
+nothing has to be installed on the host except Docker + Compose.
+
+```bash
+git clone https://github.com/Mkadir/sliver_ui && cd sliver_ui
+make up
+#  → builds the UI and teamserver images (Sliver is cloned + patched inside the
+#    build), starts the teamserver, waits for the operator profile it writes,
+#    sets SLIVER_PROFILE, starts the UI and prints:
+#    [*] UI: http://localhost:8080  (login admin / SLIVER_UI_PASS from .env)
+```
+
+`make up` writes `.env` from `.env.example` on first run and generates a random
+`SLIVER_UI_PASS` (printed once). Open the URL and generate an implant — the C2
+address should be `mtls://<this-host-ip>:31337` (or a listener port you publish,
+see [Access from another device](#access-from-another-device-on-the-same-network)).
+
+First build downloads the Sliver source and Go/Node layers (~5–10 min, ~2 GB);
+later runs reuse the cache. On a fresh host, `docker compose --profile teamserver
+up -d --build` alone also works — the UI simply asks you to pick the profile that
+the teamserver wrote into `docker/sliver-client/` (that is what `make up`
+automates).
+
 ### Prerequisites
 
 - Go (version in `backend/go.mod`) and Node 20+ for builds from source
