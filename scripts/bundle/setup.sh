@@ -4,19 +4,21 @@
 #
 # This script:
 #   1) installs OS deps (git, curl, …) — required for implant generate
-#   2) removes any previous bundle/systemd install (full clean by default)
-#   3) installs sliver-server + sliver-ui + operator wiring
-#   4) starts services on 0.0.0.0:8080 (no nginx)
+#   2) replaces previous sliver-server / sliver-ui install (systemd + binaries)
+#   3) keeps ~/.sliver by default so live sessions / DB survive upgrades
+#   4) wires operator + UI on 0.0.0.0:8080 (no nginx)
 #   5) seeds ms-update HTTP C2 profile when possible
 #
-# Does NOT download this project's GitHub. Binaries must be in ./bin/.
+# Does NOT download anything from GitHub. Binaries must be in ./bin/.
 #
 # Flags:
 #   --addr HOST:PORT   UI listen (default 0.0.0.0:8080)
-#   --user / --pass    UI login (random pass if omitted; always regenerated on clean)
+#   --user / --pass    UI login (keeps existing env on upgrade unless --wipe-creds)
 #   --no-auth          Disable UI login
 #   --prefix DIR       Install prefix (default ~/.local/share/sliver-ui)
-#   --keep-data        Do not wipe ~/.sliver / UI env / operator profile
+#   --wipe-sessions    ALSO delete ~/.sliver (sessions/DB) + operator profile
+#   --wipe-creds       Regenerate UI login env
+#   --keep-data        Alias for default upgrade (sessions + creds kept)
 #   --skip-systemd     Do not use systemd (direct nohup)
 #   --no-start         Install only, do not start
 #   -h, --help
@@ -29,7 +31,8 @@ UI_PASS=""
 NO_AUTH=0
 SKIP_SYSTEMD=0
 NO_START=0
-KEEP_DATA=0
+KEEP_SESSIONS=1
+WIPE_CREDS=0
 PREFIX="${HOME}/.local/share/sliver-ui"
 PROFILE="sliverui"
 
@@ -44,7 +47,7 @@ warn() { printf '%s[!]%s %s\n' "$YLW" "$RST" "$*"; }
 die()  { printf '%s[x]%s %s\n' "$RED" "$RST" "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
-usage() { sed -n '2,28p' "$0" | sed 's/^# \?//'; exit 0; }
+usage() { sed -n '2,32p' "$0" | sed 's/^# \?//'; exit 0; }
 
 random_pass() {
   if have openssl; then openssl rand -base64 18 | tr -d '/+=' | head -c 20; return; fi
@@ -76,10 +79,12 @@ while [[ $# -gt 0 ]]; do
     --pass) UI_PASS="${2:?}"; shift 2 ;;
     --no-auth) NO_AUTH=1; shift ;;
     --prefix) PREFIX="${2:?}"; shift 2 ;;
-    --keep-data) KEEP_DATA=1; shift ;;
+    --keep-data) KEEP_SESSIONS=1; WIPE_CREDS=0; shift ;;
+    --wipe-sessions) KEEP_SESSIONS=0; shift ;;
+    --wipe-creds) WIPE_CREDS=1; shift ;;
     --skip-systemd) SKIP_SYSTEMD=1; shift ;;
     --no-start) NO_START=1; shift ;;
-    --replace-server) shift ;; # always replaced on clean; kept for compat
+    --replace-server) shift ;; # always replaces server/UI binaries
     -h|--help) usage ;;
     *) die "unknown argument: $1" ;;
   esac
@@ -137,9 +142,14 @@ install_deps() {
   ok "git ok: $(command -v git)"
 }
 
-# ---------- purge previous install ----------
+# ---------- replace previous install (keep sessions by default) ----------
 purge_old() {
-  log "removing previous install (full clean)…"
+  log "replacing previous Sliver/UI install…"
+  if [[ "$KEEP_SESSIONS" -eq 1 ]]; then
+    ok "sessions: keeping ~/.sliver (live implants/DB) — use --wipe-sessions for factory reset"
+  else
+    warn "sessions: will wipe ~/.sliver (--wipe-sessions)"
+  fi
 
   # Stop systemd units (user-linked or system).
   if have systemctl; then
@@ -162,27 +172,35 @@ purge_old() {
     /etc/systemd/system/multi-user.target.wants/sliver.service \
     /etc/systemd/system/multi-user.target.wants/sliver-ui.service >/dev/null 2>&1 || true
 
-  # Install prefix + CLI symlinks.
+  # Install prefix + CLI symlinks (binaries always replaced).
   rm -rf "${PREFIX}"
   rm -f "${HOME}/bin/sliver" "${HOME}/bin/sliver-ui" "${HOME}/bin/sliver-server" "${HOME}/bin/sliver-client"
   as_root rm -f /usr/local/bin/sliver /usr/local/bin/sliver-ui /usr/local/bin/sliver-server /usr/local/bin/sliver-client \
     /etc/profile.d/sliver-ui.sh >/dev/null 2>&1 || true
 
-  if [[ "$KEEP_DATA" -eq 0 ]]; then
+  # Note: legacy paths (/root/sliver-server, …) are overwritten after new binaries
+  # are installed into PREFIX (see plant_legacy_server).
+
+  if [[ "$KEEP_SESSIONS" -eq 0 ]]; then
     rm -rf "${CONFIG_DIR}"
     rm -f "${CLIENT_CONFIGS}/${PROFILE}.cfg" "${CLIENT_CONFIGS}/${PROFILE}.json"
-    # Fresh teamserver state so operator/UI always match this binary set.
     rm -rf "${HOME}/.sliver"
-    ok "wiped UI config, operator profile '${PROFILE}', and ~/.sliver"
+    ok "wiped UI config, operator '${PROFILE}', and ~/.sliver"
   else
-    warn "--keep-data: keeping ~/.sliver, ${CONFIG_DIR}, operator profile"
+    if [[ "$WIPE_CREDS" -eq 1 ]]; then
+      rm -rf "${CONFIG_DIR}"
+      ok "wiped UI credentials (--wipe-creds); sessions kept"
+    else
+      ok "keeping UI credentials (${CONFIG_DIR}) when present"
+    fi
+    ok "keeping operator profile when present; keeping ~/.sliver sessions/DB"
   fi
 
   if have systemctl; then
     systemctl daemon-reload >/dev/null 2>&1 || true
     as_root systemctl daemon-reload >/dev/null 2>&1 || true
   fi
-  ok "previous install removed"
+  ok "previous binaries/services replaced"
 }
 
 open_firewall() {
@@ -315,34 +333,54 @@ else
 fi
 ok "installed binaries → ${INSTALL_BIN} (CLI: sliver → sliver-client)"
 
-# Fresh operator profile after clean (or missing).
-log "issuing operator ${PROFILE}"
+plant_legacy_server() {
+  # If an older unit still pointed at these paths, keep them on the new binary.
+  for legacy in "${HOME}/sliver-server" /root/sliver-server /opt/sliver/sliver-server; do
+    if [[ -e "$legacy" || -L "$legacy" ]]; then
+      log "updating legacy server path ${legacy}"
+      as_root cp -f "$SERVER_BIN" "$legacy" 2>/dev/null \
+        || cp -f "$SERVER_BIN" "$legacy" 2>/dev/null \
+        || warn "could not overwrite ${legacy}"
+      as_root chmod 755 "$legacy" 2>/dev/null || chmod 755 "$legacy" 2>/dev/null || true
+    fi
+  done
+}
+plant_legacy_server
+
+# Operator profile: keep when upgrading with sessions; re-issue if missing.
 run_unpack
 op_file="${CLIENT_CONFIGS}/${PROFILE}.cfg"
-rm -f "$op_file" "${CLIENT_CONFIGS}/${PROFILE}.json"
-set +e
-"$SERVER_BIN" operator --name "$PROFILE" --lhost 127.0.0.1 --lport 31337 --permissions all --save "$op_file" >"${PREFIX}/operator.log" 2>&1
-op_rc=$?
-set -e
-if [[ "$op_rc" -ne 0 || ! -f "$op_file" ]]; then
-  if dmesg 2>/dev/null | tail -40 | grep -qiE 'oom-kill|killed process.*sliver'; then
-    die "operator issue OOM-killed — need more RAM/swap. free -h && bash setup.sh"
+mkdir -p "$CLIENT_CONFIGS"
+if [[ "$KEEP_SESSIONS" -eq 1 && -f "$op_file" ]]; then
+  ln -sfn "${PROFILE}.cfg" "${CLIENT_CONFIGS}/${PROFILE}.json"
+  ok "keeping existing operator profile ${PROFILE} (same CA as ~/.sliver sessions)"
+else
+  log "issuing operator ${PROFILE}"
+  rm -f "$op_file" "${CLIENT_CONFIGS}/${PROFILE}.json"
+  set +e
+  "$SERVER_BIN" operator --name "$PROFILE" --lhost 127.0.0.1 --lport 31337 --permissions all --save "$op_file" >"${PREFIX}/operator.log" 2>&1
+  op_rc=$?
+  set -e
+  if [[ "$op_rc" -ne 0 || ! -f "$op_file" ]]; then
+    if dmesg 2>/dev/null | tail -40 | grep -qiE 'oom-kill|killed process.*sliver'; then
+      die "operator issue OOM-killed — need more RAM/swap. free -h && bash setup.sh"
+    fi
+    die "could not issue operator config (rc=${op_rc}) — see ${PREFIX}/operator.log"
   fi
-  die "could not issue operator config (rc=${op_rc}) — see ${PREFIX}/operator.log"
+  ln -sfn "${PROFILE}.cfg" "${CLIENT_CONFIGS}/${PROFILE}.json"
+  ok "wrote ${op_file}"
 fi
-ln -sfn "${PROFILE}.cfg" "${CLIENT_CONFIGS}/${PROFILE}.json"
-ok "wrote ${op_file}"
 
-# UI auth — on clean install always new password unless --pass / --keep-data with existing env.
+# UI auth — keep existing password on upgrade unless --wipe-creds or --pass.
 if [[ "$NO_AUTH" -eq 1 ]]; then
   rm -f "$ENV_FILE"
   warn "UI auth disabled"
 else
-  if [[ "$KEEP_DATA" -eq 1 && -z "$UI_PASS" && -f "$ENV_FILE" ]] && grep -q '^SLIVER_UI_PASS=' "$ENV_FILE"; then
+  if [[ "$WIPE_CREDS" -eq 0 && -z "$UI_PASS" && -f "$ENV_FILE" ]] && grep -q '^SLIVER_UI_PASS=' "$ENV_FILE"; then
     UI_PASS="$(grep '^SLIVER_UI_PASS=' "$ENV_FILE" | head -1 | cut -d= -f2-)"
     UI_USER="$(grep '^SLIVER_UI_USER=' "$ENV_FILE" | head -1 | cut -d= -f2-)"
     UI_USER="${UI_USER:-admin}"
-    ok "keeping existing UI credentials (--keep-data)"
+    ok "keeping existing UI credentials"
   else
     [[ -n "$UI_PASS" ]] || UI_PASS="$(random_pass)"
   fi
