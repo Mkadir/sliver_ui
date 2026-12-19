@@ -109,6 +109,10 @@ export default function ImplantsPage() {
   const [callbackHosts, setCallbackHosts] = useState<string[]>([])
   const [reconInterval, setReconInterval] = useState('60')
   const [jitter, setJitter] = useState('20')
+  // Sliver's own default (1000) makes a beacon exit after ~17 h of failed
+  // reconnects; a lab teamserver that is off overnight then kills every
+  // implant. Keep implants retrying far longer by default.
+  const [maxErrors, setMaxErrors] = useState('100000')
   const [isBeacon, setIsBeacon] = useState(false)
   // Default off: garble (-literals -tiny) OOMs / never finishes on ~1GB VPS.
   // Operators on larger hosts can enable Obfuscate / Polymorph explicitly.
@@ -450,7 +454,7 @@ export default function ImplantsPage() {
     evasion,
     obfuscate,
     polymorph,
-    maxConnectionErrors: 1000,
+    maxConnectionErrors: Number(maxErrors) || 100000,
     limitDomainJoined,
     http_c2_profile: httpC2Profile,
     auto_blend_preset: httpC2Profile ? undefined : blendPreset,
@@ -540,6 +544,7 @@ export default function ImplantsPage() {
     }
     if (cfg.Interval) setReconInterval(String(cfg.Interval))
     if (cfg.Jitter !== undefined) setJitter(String(cfg.Jitter))
+    if (cfg.MaxConnectionErrors) setMaxErrors(String(cfg.MaxConnectionErrors))
     setIsBeacon(!!cfg.IsBeacon)
     if (cfg.Obfuscate !== undefined) setObfuscate(cfg.Obfuscate)
     if (cfg.Debug !== undefined) setDebug(cfg.Debug)
@@ -1061,6 +1066,11 @@ export default function ImplantsPage() {
             <label>{t('implants.jitter')}</label>
             <input type="number" value={jitter} onChange={(e) => setJitter(e.target.value)} />
           </div>
+          <div className="field">
+            <label>{t('implants.maxErrors')}</label>
+            <input type="number" value={maxErrors} onChange={(e) => setMaxErrors(e.target.value)} />
+          </div>
+          <div className="form-hint span-all">{t('implants.maxErrorsHint')}</div>
           {isBeacon && (
             <div className="form-hint span-all">{t('implants.beaconHint')}</div>
           )}

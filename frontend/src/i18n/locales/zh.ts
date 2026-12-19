@@ -560,6 +560,9 @@ export default {
     detectedOther: '无 {{type}} 监听器;检测到 {{name}} 监听器 {{host}}:{{port}}',
     interval: '重连间隔（秒）',
     jitter: '抖动（%）',
+    maxErrors: '最大连接错误数',
+    maxErrorsHint:
+      '连续重连失败达到该次数后植入体将退出。Sliver 默认 1000（60 秒间隔约 17 小时）——teamserver 关机过夜就会让所有信标丢失。本界面默认 100000。',
     isBeacon: '信标（异步回连）',
     beaconInterval: '信标间隔（秒）',
     beaconHint: '信标植入体会休眠并按该间隔回连。任务排队直到下次回连。会话植入体保持交互。',

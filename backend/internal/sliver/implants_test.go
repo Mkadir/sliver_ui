@@ -32,6 +32,23 @@ func TestBuildImplantConfigSessionReconnect(t *testing.T) {
 	}
 }
 
+// Sliver's own 1000 default kills an implant after ~17 h without the
+// teamserver (a switched-off lab laptop). The UI leaves the field alone, so the
+// backend default must keep implants retrying far longer; an explicit value wins.
+func TestBuildImplantConfigMaxConnectionErrors(t *testing.T) {
+	def := buildImplantConfig(&GenerateRequest{OS: "windows", IsBeacon: true}, true)
+	if def.MaxConnectionErrors != uint32(defaultMaxConnectionErrors) {
+		t.Fatalf("default = %d, want %d", def.MaxConnectionErrors, defaultMaxConnectionErrors)
+	}
+	if defaultMaxConnectionErrors <= 1000 {
+		t.Fatalf("default %d must be above sliver's 1000", defaultMaxConnectionErrors)
+	}
+	explicit := buildImplantConfig(&GenerateRequest{OS: "windows", IsBeacon: true, MaxErrors: 7}, true)
+	if explicit.MaxConnectionErrors != 7 {
+		t.Fatalf("explicit = %d, want 7", explicit.MaxConnectionErrors)
+	}
+}
+
 func TestBuildC2URL_WithScheme(t *testing.T) {
 	cases := []struct {
 		addr string

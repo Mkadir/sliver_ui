@@ -563,6 +563,9 @@ export default {
     detectedOther: 'No {{type}} listener; detected {{name}} listener at {{host}}:{{port}}',
     interval: 'Reconnect Interval (s)',
     jitter: 'Jitter (%)',
+    maxErrors: 'Max connection errors',
+    maxErrorsHint:
+      'The implant exits after this many failed reconnects in a row. Sliver defaults to 1000 (≈17 h at a 60 s interval) — a teamserver that is off overnight then kills every beacon. The UI default is 100000.',
     isBeacon: 'Beacon (async callback)',
     beaconInterval: 'Beacon Interval (s)',
     beaconHint:

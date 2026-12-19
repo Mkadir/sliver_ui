@@ -13,6 +13,12 @@ import (
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
+// defaultMaxConnectionErrors: sliver's own default (1000) makes a beacon exit
+// after ~17 h of failed reconnects (a session implant too), so a lab teamserver
+// that is switched off overnight silently kills every implant. Operators rarely
+// set this; keep retries going far longer unless asked.
+const defaultMaxConnectionErrors = 100000
+
 // GenerateRequest is the JSON body for implant generation.
 type GenerateRequest struct {
 	Name   string `json:"name"`
@@ -338,7 +344,7 @@ func buildImplantConfig(req *GenerateRequest, isBeacon bool) *clientpb.ImplantCo
 	if req.MaxErrors != 0 {
 		cfg.MaxConnectionErrors = uint32(req.MaxErrors)
 	} else {
-		cfg.MaxConnectionErrors = 1000
+		cfg.MaxConnectionErrors = defaultMaxConnectionErrors
 	}
 
 	for _, c2 := range req.C2 {
