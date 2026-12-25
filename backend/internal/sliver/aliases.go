@@ -14,7 +14,6 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
@@ -308,7 +307,7 @@ func (c *Client) RunAlias(sessionID, name, args, process, arch, method, class st
 	}
 	isDLL := strings.EqualFold(filepath.Ext(binRel), ".dll")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), execTimeout)
 	defer cancel()
 	request := &mmqembjv.Request{SessionID: sessionID}
 

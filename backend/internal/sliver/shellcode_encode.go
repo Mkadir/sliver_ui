@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
@@ -28,7 +27,7 @@ type ShellcodeEncodeResult struct {
 
 // ListShellcodeEncoders returns the server's ShellcodeEncoderMap.
 func (c *Client) ListShellcodeEncoders() ([]ShellcodeEncoderInfo, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.ShellcodeEncoderMap(ctx, &mmqembjv.Empty{})
 	if err != nil {
@@ -94,7 +93,7 @@ func (c *Client) EncodeShellcode(data []byte, encoderName, arch string, iteratio
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), heavyTimeout)
 	defer cancel()
 	resp, err := c.RPC.ShellcodeEncoder(ctx, &clientpb.ShellcodeEncodeReq{
 		Encoder:      enc,

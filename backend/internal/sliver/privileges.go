@@ -3,7 +3,6 @@ package sliver
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
@@ -35,7 +34,7 @@ func privilegeToView(p *cpmfczjv.MktxmckBlcjadcgkKxjzg) WindowsPrivilegeView {
 
 // WgzFrype lists the privilege information of the session's process.
 func (c *Client) WgzFrype(sessionID string) ([]WindowsPrivilegeView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.WgzFrype(ctx, &cpmfczjv.WgzFrypeRoc{
 		Request: &mmqembjv.Request{SessionID: sessionID},
@@ -55,7 +54,7 @@ func (c *Client) WgzFrype(sessionID string) ([]WindowsPrivilegeView, error) {
 
 // SqxjcbnXqaqvKkzkn retrieves the owner of the session's thread token.
 func (c *Client) SqxjcbnXqaqvKkzkn(sessionID string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.SqxjcbnXqaqvKkzkn(ctx, &cpmfczjv.SqxjcbnXqaqvKkzknHya{
 		Request: &mmqembjv.Request{SessionID: sessionID},
@@ -78,7 +77,7 @@ func (c *Client) ExecuteToken(sessionID, path string, args []string, output bool
 
 // RunAs runs a program as a specific user on the session.
 func (c *Client) RunAs(sessionID, username, processName, args string) (string, bool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), execTimeout)
 	defer cancel()
 	resp, err := c.RPC.RunAs(ctx, &cpmfczjv.JqtUqFwg{
 		Username:    username,

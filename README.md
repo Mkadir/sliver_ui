@@ -377,6 +377,37 @@ tar xzf sliver-ui-bundle-*.tar.gz && cd sliver-ui-bundle-* && sudo bash setup.sh
 | `SLIVER_CLIENT_CONFIGS` | Alternate client config search path |
 | `SLIVER_UI_DATA` | Operator store location (Docker image: `/data`) |
 
+### Timeouts (long searches, large transfers)
+
+Every sliver-server RPC has a budget, overridable at runtime with a Go duration
+(`10m`) or plain seconds (`600`):
+
+| Env var | Default | Covers |
+|---|---|---|
+| `SLIVER_UI_QUICK_TIMEOUT` | `15s` | list jobs/sessions/beacons, kill, metadata |
+| `SLIVER_UI_OP_TIMEOUT` | `60s` | ps, env, netstat, pwd / cd / mkdir / rm / mv |
+| `SLIVER_UI_LS_TIMEOUT` | `3m` | directory listing (100k-entry dirs) |
+| `SLIVER_UI_EXEC_TIMEOUT` | `10m` | session command (`find`, `dir /s`, `Get-ChildItem -Recurse`, `grep -r`), alias, runas, SSH command |
+| `SLIVER_UI_HEAVY_TIMEOUT` | `10m` | execute-assembly, sideload, process dump, RDI, psexec, msf, spoof-metadata |
+| `SLIVER_UI_TRANSFER_TIMEOUT` | `60m` | download / upload |
+| `SLIVER_UI_CONNECT_TIMEOUT` | `30s` | dialing the teamserver (WAN links) |
+| `SLIVER_UI_BUILD_TIMEOUT` | `30m` | implant / stage generation, regenerate |
+| `SLIVER_UI_LOADER_TIMEOUT` | `10m` | compiling a loader (`go build`, cold cache) |
+| `SLIVER_UI_WASM_TIMEOUT` | `5m` | wasm extension execution |
+| `SLIVER_UI_EXTERNAL_BUILD_TIMEOUT` | `20m` | waiting for an external builder |
+
+The session **Execute** tab takes a per-command timeout in seconds (5–7200);
+empty means `SLIVER_UI_EXEC_TIMEOUT`. `GET /api/info` reports the effective
+budgets as `timeouts` (seconds).
+
+Why this exists: sliver's server reads `Request.Timeout` from the gRPC envelope
+and **falls back to 30 s** when it is unset (`server/rpc/rpc.go: getTimeout`), so
+the UI copies its own budget into that field for every call
+(`internal/sliver/request_timeout.go`). Before that, any `ls`, exec or download
+taking longer than 30 s died server-side with `implant timeout` regardless of
+the client timeout. A dead budget now produces an actionable message instead of
+`context deadline exceeded`.
+
 ## Honest OPSEC
 
 Obfuscate / evasion flags and unique hashes change **some** static indicators. They do **not** guarantee bypass of antivirus, EDR, sandboxes, or memory scanners. The UI states this explicitly for default HTTP C2 fingerprints and loader wraps. Do not market this project as “FUD” or “undetectable.”

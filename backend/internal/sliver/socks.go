@@ -5,7 +5,6 @@ import (
 	"net"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
@@ -164,7 +163,7 @@ func (p *SocksProxy) acceptLoop() {
 }
 
 func (p *SocksProxy) handleConn(conn net.Conn) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	socks, err := p.mgr.client.RPC.CreateSocks(ctx, &cpmfczjv.Socks{SessionID: p.SessionID})
 	if err != nil {

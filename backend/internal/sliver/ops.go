@@ -258,7 +258,18 @@ type ExecResult struct {
 
 // Execute runs a binary on the session and captures output.
 func (c *Client) Execute(sessionID, path string, args []string) (*ExecResult, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	return c.ExecuteTimeout(sessionID, path, args, 0)
+}
+
+// ExecuteTimeout is Execute with an explicit budget (0 = the SLIVER_UI_EXEC_TIMEOUT
+// default, 10 minutes). Recursive searches (find, dir /s, Get-ChildItem -Recurse,
+// grep -r) routinely need minutes, so a fixed 120 s cap used to cut them off.
+func (c *Client) ExecuteTimeout(sessionID, path string, args []string, timeout time.Duration) (*ExecResult, error) {
+	budget := execTimeout
+	if timeout > 0 {
+		budget = timeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), budget)
 	defer cancel()
 	resp, err := c.RPC.Execute(ctx, &cpmfczjv.UviysfwZwu{
 		Path:   path,
@@ -269,7 +280,7 @@ func (c *Client) Execute(sessionID, path string, args []string) (*ExecResult, er
 		},
 	})
 	if err != nil {
-		return nil, err
+		return nil, timeoutErr(fmt.Sprintf("running %s", path), budget, "SLIVER_UI_EXEC_TIMEOUT", err)
 	}
 	if resp.Response != nil && resp.Response.Err != "" {
 		return nil, fmt.Errorf("%s", resp.Response.Err)
@@ -284,7 +295,7 @@ func (c *Client) Execute(sessionID, path string, args []string) (*ExecResult, er
 
 // Screenshot takes a screenshot on the session and returns base64 PNG data.
 func (c *Client) Screenshot(sessionID string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), heavyTimeout)
 	defer cancel()
 	resp, err := c.RPC.Screenshot(ctx, &cpmfczjv.IaxwcbkpqzZew{
 		Request: &mmqembjv.Request{SessionID: sessionID},

@@ -13,12 +13,31 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-const compileTimeout = 3 * time.Minute
+// compileTimeout caps a single `go build` of a loader. A cold Go build cache
+// (first build in a fresh container, slow laptop) can take minutes, so the old
+// 3 minute cap failed the very first loader build. Override with
+// SLIVER_UI_LOADER_TIMEOUT (Go duration or seconds).
+var compileTimeout = timeoutFromEnv("SLIVER_UI_LOADER_TIMEOUT", 10*time.Minute)
+
+func timeoutFromEnv(name string, def time.Duration) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return def
+	}
+	if d, err := time.ParseDuration(raw); err == nil && d > 0 {
+		return d
+	}
+	if secs, err := strconv.Atoi(raw); err == nil && secs > 0 {
+		return time.Duration(secs) * time.Second
+	}
+	return def
+}
 
 var compileMu sync.Mutex
 

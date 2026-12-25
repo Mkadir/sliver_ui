@@ -39,7 +39,7 @@ type TrafficEncoderAddResult struct {
 
 // ListTrafficEncoders returns encoder file names registered on the server.
 func (c *Client) ListTrafficEncoders() ([]TrafficEncoderView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.TrafficEncoderMap(ctx, &mmqembjv.Empty{})
 	if err != nil {
@@ -68,7 +68,7 @@ func (c *Client) AddTrafficEncoder(name string, wasm []byte, skipTests bool) (*T
 	if filepath.Ext(name) == "" {
 		name += ".wasm"
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), heavyTimeout)
 	defer cancel()
 	resp, err := c.RPC.TrafficEncoderAdd(ctx, &clientpb.TrafficEncoder{
 		Wasm:      &mmqembjv.File{Name: name, Data: wasm},
@@ -87,7 +87,7 @@ func (c *Client) RemoveTrafficEncoder(name string) error {
 	if name == "" {
 		return fmt.Errorf("encoder name is required")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err := c.RPC.TrafficEncoderRm(ctx, &clientpb.TrafficEncoder{
 		Wasm: &mmqembjv.File{Name: name},

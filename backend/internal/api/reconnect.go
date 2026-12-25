@@ -50,7 +50,10 @@ func (c supervisorConfig) withDefaults() supervisorConfig {
 		c.probeTimeout = 4 * time.Second
 	}
 	if c.redialTimeout <= 0 {
-		c.redialTimeout = 15 * time.Second
+		// One re-dial attempt: a WAN teamserver can take longer than 15 s to
+		// handshake; the loop retries with backoff, so a larger per-attempt
+		// budget only makes slow links succeed sooner.
+		c.redialTimeout = 30 * time.Second
 	}
 	if c.threshold <= 0 {
 		c.threshold = 2

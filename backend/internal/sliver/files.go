@@ -9,17 +9,14 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
 
-const opTimeout = 30 * time.Second
-
-// lsTimeout is separate: listing a directory with tens of thousands of entries
-// (or a slow link) routinely needs longer than a simple pwd/cd/rm call.
-const lsTimeout = 75 * time.Second
+// lsTimeout (see timeouts.go) is separate from opTimeout: listing a directory
+// with tens of thousands of entries (or a slow link) routinely needs longer
+// than a simple pwd/cd/rm call.
 
 // defaultLsLimit caps a single listing so a 100k-entry directory cannot turn into
 // a multi-megabyte JSON response. The UI can ask for more with ?limit=.
@@ -112,7 +109,7 @@ func (c *Client) LsLimit(sessionID, path string, limit int) (*DirView, error) {
 		},
 	})
 	if err != nil {
-		return nil, err
+		return nil, timeoutErr(fmt.Sprintf("listing %s", path), lsTimeout, "SLIVER_UI_LS_TIMEOUT", err)
 	}
 	if resp.Response != nil && resp.Response.Err != "" {
 		return nil, fmt.Errorf("%s", resp.Response.Err)
@@ -159,7 +156,7 @@ func (c *Client) Cd(sessionID, path string) (string, error) {
 
 // Download reads a file from the session and returns its base64-encoded data.
 func (c *Client) Download(sessionID, path string) (string, string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), transferTimeout)
 	defer cancel()
 	resp, err := c.RPC.Download(ctx, &cpmfczjv.VmadlastRoc{
 		Path: path,
@@ -168,7 +165,7 @@ func (c *Client) Download(sessionID, path string) (string, string, error) {
 		},
 	})
 	if err != nil {
-		return "", "", err
+		return "", "", timeoutErr(fmt.Sprintf("downloading %s", path), transferTimeout, "SLIVER_UI_TRANSFER_TIMEOUT", err)
 	}
 	if resp.Response != nil && resp.Response.Err != "" {
 		return "", "", fmt.Errorf("%s", resp.Response.Err)
@@ -216,7 +213,7 @@ func decodeDownloadPayload(encoder string, data []byte) ([]byte, error) {
 
 // Upload writes data to a file on the session.
 func (c *Client) Upload(sessionID, path string, data []byte) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), transferTimeout)
 	defer cancel()
 	resp, err := c.RPC.Upload(ctx, &cpmfczjv.KnrcyvFsi{
 		Path: path,
@@ -226,7 +223,7 @@ func (c *Client) Upload(sessionID, path string, data []byte) error {
 		},
 	})
 	if err != nil {
-		return err
+		return timeoutErr(fmt.Sprintf("uploading %s (%s)", path, humanArtifactSize(len(data))), transferTimeout, "SLIVER_UI_TRANSFER_TIMEOUT", err)
 	}
 	if resp.Response != nil && resp.Response.Err != "" {
 		return fmt.Errorf("%s", resp.Response.Err)

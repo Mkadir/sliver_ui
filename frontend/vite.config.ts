@@ -25,13 +25,19 @@ export default defineConfig({
     port: 5173,
     allowedHosts,
     proxy: {
+      // Long operations (a 10-minute exec, a big download) must not be cut by
+      // the dev proxy; 0 disables http-proxy's per-request timeouts.
       '/api': {
         target: apiTarget,
         changeOrigin: true,
+        timeout: 0,
+        proxyTimeout: 0,
       },
       '/ws': {
         target: wsTarget,
         ws: true,
+        timeout: 0,
+        proxyTimeout: 0,
       },
     },
   },

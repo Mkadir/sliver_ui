@@ -509,6 +509,8 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"callback_hosts": hosts,
 		// Loader compilers available on the UI host (not the teamserver).
 		"tools": map[string]bool{"go": goOK, "mingw": mingwOK},
+		// Effective RPC budgets in seconds (see internal/sliver/timeouts.go).
+		"timeouts": sliver.TimeoutBudgets(),
 	})
 }
 

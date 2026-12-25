@@ -15,9 +15,12 @@ import (
 
 const (
 	wasmMaxUncompressed = 64 << 20
-	wasmExecTimeout     = 2 * time.Minute
 	wasmPipeTimeout     = 60 * time.Second
 )
+
+// wasmExecTimeout: running a module can take far longer than 2 minutes
+// (large extensions, slow links). SLIVER_UI_WASM_TIMEOUT overrides it.
+var wasmExecTimeout = durationEnv("SLIVER_UI_WASM_TIMEOUT", 5*time.Minute)
 
 // WasmExecRequest is the JSON body for UviyAqkkCnhefgsqp.
 type WasmExecRequest struct {
@@ -307,7 +310,7 @@ func (c *Client) tunnelMgr() (*TunnelManager, error) {
 }
 
 func (c *Client) closeRPCTunnel(sessionID string, id uint64) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, _ = c.RPC.CloseTunnel(ctx, &cpmfczjv.Tunnel{TunnelID: id, SessionID: sessionID})
 }

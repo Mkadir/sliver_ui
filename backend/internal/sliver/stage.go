@@ -15,7 +15,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
@@ -124,7 +123,7 @@ func (c *Client) GenerateStage(req *StageGenerateRequest) (*StageGenerateResult,
 		return nil, err
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
 	defer cancel()
 	resp, err := c.RPC.GenerateStage(ctx, &clientpb.GenerateStageReq{
 		Profile:       req.Profile,
@@ -237,7 +236,7 @@ func (c *Client) StartTCPStageListener(req *StageListenerRequest) (*StageListene
 		return nil, err
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
 	defer cancel()
 	resp, err := c.RPC.StartTCPStagerListener(ctx, &clientpb.StagerListenerReq{
 		Protocol:    clientpb.StageProtocol_TCP,
@@ -262,7 +261,7 @@ func (c *Client) StartTCPStageListener(req *StageListenerRequest) (*StageListene
 }
 
 func (c *Client) generateProfileBinary(profileName string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
 	defer cancel()
 	profiles, err := c.RPC.ImplantProfiles(ctx, &mmqembjv.Empty{})
 	if err != nil {

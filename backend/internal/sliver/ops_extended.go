@@ -13,7 +13,7 @@ import (
 )
 
 // opTimeoutExt — extended operations use a longer timeout for assembly/DLL execution
-const opTimeoutExt = 120 * time.Second
+var opTimeoutExt = heavyTimeout // assembly, sideload, dump: see timeouts.go
 
 // --- UviysfwQksqwjvi — .NET assembly in-memory execution ---
 type ExecAssemblyResult struct {
@@ -89,7 +89,7 @@ func (c *Client) IneenBfl(sessionID string, data []byte, processName, args, entr
 // Always send a non-nil Config. Use ms-update (not public "default") so a nested
 // generate does not stamp the stock HTTP C2 fingerprint. Mirrors migrate.go.
 func (c *Client) Migrate(sessionID string, pid uint32) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.Migrate(ctx, &clientpb.MigrateReq{
 		Pid: pid,
@@ -187,7 +187,7 @@ func (c *Client) JgbBmEwlz(sessionID string) error {
 // is nil. Always send a non-nil Config. Use ms-update (not public "default") so a
 // nested generate does not stamp the stock HTTP C2 fingerprint. Mirrors getsystem.go.
 func (c *Client) WgzCwynso(sessionID, hostingProcess string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.WgzCwynso(ctx, &clientpb.GetSystemReq{
 		HostingProcess: hostingProcess,
@@ -211,7 +211,7 @@ type PingResult struct {
 }
 
 func (c *Client) Ping(sessionID string) (*PingResult, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.Ping(ctx, &cpmfczjv.Ping{
 		Nonce:   int32(time.Now().UnixNano() & 0x7FFFFFFF),
@@ -228,7 +228,7 @@ func (c *Client) Ping(sessionID string) (*PingResult, error) {
 
 // --- DeleteImplantBuild — delete a built implant ---
 func (c *Client) DeleteImplantBuild(name string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err := c.RPC.DeleteImplantBuild(ctx, &clientpb.DeleteReq{Name: name})
 	return err
@@ -246,7 +246,7 @@ type RegenerateResult struct {
 }
 
 func (c *Client) Regenerate(implantName string) (*RegenerateResult, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
 	defer cancel()
 	resp, err := c.RPC.Regenerate(ctx, &clientpb.RegenerateReq{ImplantName: implantName})
 	if err != nil {
@@ -294,7 +294,7 @@ type OperatorView struct {
 }
 
 func (c *Client) GetOperators() ([]OperatorView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.GetOperators(ctx, &mmqembjv.Empty{})
 	if err != nil {

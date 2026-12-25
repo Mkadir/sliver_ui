@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
@@ -156,7 +155,7 @@ func configToView(c *clientpb.ImplantConfig, name string) *ImplantConfigView {
 
 // ImplantBuilds lists stored implant builds.
 func (c *Client) ImplantBuilds() ([]ImplantBuildView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.ImplantBuilds(ctx, &mmqembjv.Empty{})
 	if err != nil {
@@ -209,7 +208,7 @@ type ImplantProfileView struct {
 
 // ImplantProfiles lists saved implant profiles.
 func (c *Client) ImplantProfiles() ([]ImplantProfileView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.ImplantProfiles(ctx, &mmqembjv.Empty{})
 	if err != nil {
@@ -231,7 +230,7 @@ func (c *Client) SaveImplantProfile(name string, req *GenerateRequest, isBeacon 
 		return fmt.Errorf("profile name is required")
 	}
 	cfg := buildImplantConfig(req, isBeacon)
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err := c.RPC.SaveImplantProfile(ctx, &clientpb.ImplantProfile{Name: name, Config: cfg})
 	return err
@@ -258,7 +257,7 @@ func (c *Client) DeleteImplantProfile(name string) error {
 	if !found {
 		return fmt.Errorf("implant profile %q not found", name)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err = c.RPC.DeleteImplantProfile(ctx, &clientpb.DeleteReq{Name: name})
 	return err
@@ -444,7 +443,7 @@ func (c *Client) GenerateImplantWithHub(req *GenerateRequest, hub *EventHub) (ma
 
 	// Low-RAM hosts (1GB+swap) can need far longer than 10m for a plain go build;
 	// garble is worse. Keep a hard ceiling so the UI does not spin forever.
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
 	defer cancel()
 	resp, err := c.RPC.Generate(ctx, &clientpb.GenerateReq{Config: cfg, Name: req.Name})
 	if err != nil {
@@ -575,7 +574,7 @@ func mapGenerateError(name string, err error) error {
 // Sliver v1.15.16 没有 KillSession RPC 方法 — 服务端在 implant
 // 断开后自动清理 session 记录，无需显式调用。
 func (c *Client) KillSession(id string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err := c.RPC.Kill(ctx, &cpmfczjv.KillReq{
 		Force: true,
@@ -611,7 +610,7 @@ type CompilerView struct {
 
 // CompilerInfo fetches the Sliver server's compiler targets and cross-compilers.
 func (c *Client) CompilerInfo() (*CompilerView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.GetCompiler(ctx, &mmqembjv.Empty{})
 	if err != nil {

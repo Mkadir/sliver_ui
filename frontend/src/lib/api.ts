@@ -381,10 +381,14 @@ export const api = {
     }),
   unsetEnv: (sessionId: string, key: string) =>
     request<{ success: boolean }>(`/sessions/${sessionId}/env/${key}`, { method: 'DELETE' }),
-  exec: (sessionId: string, path: string, args: string[]) =>
+  exec: (sessionId: string, path: string, args: string[], timeoutSeconds?: number) =>
     request<ExecResult>(`/sessions/${sessionId}/exec`, {
       method: 'POST',
-      body: JSON.stringify({ path, args }),
+      body: JSON.stringify({
+        path,
+        args,
+        ...(timeoutSeconds && timeoutSeconds > 0 ? { timeout_seconds: timeoutSeconds } : {}),
+      }),
     }),
   screenshot: (sessionId: string) => request<{ Data: string }>(`/sessions/${sessionId}/screenshot`),
 

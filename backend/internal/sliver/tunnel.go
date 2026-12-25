@@ -5,7 +5,6 @@ import (
 	"context"
 	"io"
 	"sync"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
@@ -95,7 +94,7 @@ func (tm *TunnelManager) send(td *cpmfczjv.LqtdcdRwnk) error {
 
 // CreateTunnel creates an RPC tunnel and binds it to a local TunnelIO.
 func (tm *TunnelManager) CreateTunnel(sessionID string) (*TunnelIO, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	t, err := tm.client.RPC.CreateTunnel(ctx, &cpmfczjv.Tunnel{SessionID: sessionID})
 	if err != nil {
@@ -145,7 +144,7 @@ func (tm *TunnelManager) StartShell(sessionID string, enablePTY bool, shellPath 
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err = tm.client.RPC.Shell(ctx, &cpmfczjv.IliflFwg{
 		Path:      shellPath,

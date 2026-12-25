@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
@@ -72,7 +71,7 @@ func pivotListenerToView(l *cpmfczjv.HkbctJaenolez) PivotListenerView {
 
 // PivotSessionListeners lists all pivot listeners running on the session.
 func (c *Client) PivotSessionListeners(sessionID string) ([]PivotListenerView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.PivotSessionListeners(ctx, &cpmfczjv.HkbctJaenolezgNkk{
 		Request: &mmqembjv.Request{SessionID: sessionID},
@@ -92,7 +91,7 @@ func (c *Client) PivotSessionListeners(sessionID string) ([]PivotListenerView, e
 
 // PivotStartListener instructs the session to start a pivot listener.
 func (c *Client) PivotStartListener(sessionID, pivotType, bindAddress string) (PivotListenerView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.PivotStartListener(ctx, &cpmfczjv.HkbctEnwlzDaynerebBgy{
 		Type:        pivotTypeFromString(pivotType),
@@ -110,7 +109,7 @@ func (c *Client) PivotStartListener(sessionID, pivotType, bindAddress string) (P
 
 // PivotStopListener instructs the session to stop a pivot listener.
 func (c *Client) PivotStopListener(sessionID string, id uint32) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	_, err := c.RPC.PivotStopListener(ctx, &cpmfczjv.HkbctEnijNeqbczknHya{
 		ID:      id,
@@ -161,7 +160,7 @@ func pivotGraphEntryToView(e *clientpb.PivotGraphEntry) PivotGraphEntryView {
 
 // PivotGraph returns the server-wide pivot graph.
 func (c *Client) PivotGraph() (PivotGraphView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.PivotGraph(ctx, &mmqembjv.Empty{})
 	if err != nil {

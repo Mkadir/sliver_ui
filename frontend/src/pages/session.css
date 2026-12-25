@@ -292,6 +292,11 @@
   min-width: 240px;
 }
 
+.exec-timeout {
+  flex: 0 0 170px;
+  min-width: 130px;
+}
+
 .exec-output {
   border: 1px solid var(--border);
   border-radius: 6px;

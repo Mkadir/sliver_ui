@@ -3,7 +3,6 @@ package sliver
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
 )
@@ -21,7 +20,7 @@ type ExternalBuilderView struct {
 
 // ExternalBuilders lists registered external builder stations.
 func (c *Client) ExternalBuilders() ([]ExternalBuilderView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.Builders(ctx, &mmqembjv.Empty{})
 	if err != nil {

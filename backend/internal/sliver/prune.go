@@ -12,7 +12,7 @@ import (
 // of days past their next scheduled check-in. Mirrors the official client's
 // `beacons prune` command. Returns the number of beacons removed.
 func (c *Client) PruneBeacons(days int) (int, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	beacons, err := c.RPC.GetBeacons(ctx, &mmqembjv.Empty{})
 	if err != nil {
@@ -40,7 +40,7 @@ func (c *Client) PruneBeacons(days int) (int, error) {
 
 // PruneSessions kills all sessions flagged as dead. Returns the number pruned.
 func (c *Client) PruneSessions() (int, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	sessions, err := c.RPC.GetSessions(ctx, &mmqembjv.Empty{})
 	if err != nil {

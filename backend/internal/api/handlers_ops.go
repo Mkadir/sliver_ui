@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"time"
 
 	"sliverui/internal/sliver"
 )
@@ -306,8 +307,9 @@ func (s *Server) handleExec(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Path string   `json:"path"`
-		Args []string `json:"args"`
+		Path           string   `json:"path"`
+		Args           []string `json:"args"`
+		TimeoutSeconds int      `json:"timeout_seconds"`
 	}
 	if !decodeBody(w, r, &req) {
 		return
@@ -316,7 +318,20 @@ func (s *Server) handleExec(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "missing path")
 		return
 	}
-	result, err := c.Execute(id, req.Path, req.Args)
+	// Per-request budget for long commands (find, dir /s, Get-ChildItem -Recurse);
+	// clamped so a typo cannot pin a gRPC stream forever or cut it to nothing.
+	var budget time.Duration
+	if req.TimeoutSeconds > 0 {
+		secs := req.TimeoutSeconds
+		if secs < 5 {
+			secs = 5
+		}
+		if secs > 7200 {
+			secs = 7200
+		}
+		budget = time.Duration(secs) * time.Second
+	}
+	result, err := c.ExecuteTimeout(id, req.Path, req.Args, budget)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return

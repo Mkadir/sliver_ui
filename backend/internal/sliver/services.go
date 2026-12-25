@@ -3,7 +3,6 @@ package sliver
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
@@ -11,7 +10,7 @@ import (
 
 // StartService creates and starts a Windows service via the session.
 func (c *Client) StartService(sessionID, serviceName, description, binPath, hostname, arguments string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.StartService(ctx, &cpmfczjv.IrejtEwfpcoeFcq{
 		ServiceName:        serviceName,
@@ -32,7 +31,7 @@ func (c *Client) StartService(sessionID, serviceName, description, binPath, host
 
 // StopService stops a Windows service via the session.
 func (c *Client) StopService(sessionID, serviceName, hostname string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.StopService(ctx, &cpmfczjv.IrslWulbkiqLki{
 		IgxfgowIrnk: &cpmfczjv.IgxfgowIrnkLki{
@@ -52,7 +51,7 @@ func (c *Client) StopService(sessionID, serviceName, hostname string) error {
 
 // RemoveService deletes a Windows service via the session.
 func (c *Client) RemoveService(sessionID, serviceName, hostname string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.RemoveService(ctx, &cpmfczjv.JgqcvuEslxegkNey{
 		IgxfgowIrnk: &cpmfczjv.IgxfgowIrnkLki{
@@ -78,7 +77,7 @@ type SSHCommandResult struct {
 
 // RunSSHCommand runs a command over SSH from the session to another host.
 func (c *Client) RunSSHCommand(sessionID, username, hostname string, port uint32, command, password string, privKey []byte) (*SSHCommandResult, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), execTimeout)
 	defer cancel()
 	resp, err := c.RPC.RunSSHCommand(ctx, &cpmfczjv.IQHSmcewrpZew{
 		Username: username,
@@ -100,7 +99,7 @@ func (c *Client) RunSSHCommand(sessionID, username, hostname string, port uint32
 
 // JgkiqfwfCnhefgsqp registers an extension on the session.
 func (c *Client) JgkiqfwfCnhefgsqp(sessionID, name, os, init string, data []byte) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.JgkiqfwfCnhefgsqp(ctx, &cpmfczjv.JgkiqfwfCnhefgsqpHya{
 		Name:    name,
@@ -120,7 +119,7 @@ func (c *Client) JgkiqfwfCnhefgsqp(sessionID, name, os, init string, data []byte
 
 // DkwhIjnsrseufg lists extensions registered on the session.
 func (c *Client) DkwhIjnsrseufg(sessionID string) ([]string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.DkwhIjnsrseufg(ctx, &cpmfczjv.DkwhIjnsrseufgNkk{
 		Request: &mmqembjv.Request{SessionID: sessionID},
@@ -142,7 +141,7 @@ type CallExtensionResult struct {
 
 // ScrfIjnsrseuf calls an exported function of a registered extension.
 func (c *Client) ScrfIjnsrseuf(sessionID, name, export string, serverStore bool, args []byte) (*CallExtensionResult, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	resp, err := c.RPC.ScrfIjnsrseuf(ctx, &cpmfczjv.ScrfIjnsrseufNey{
 		Name:        name,

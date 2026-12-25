@@ -3,7 +3,6 @@ package sliver
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
@@ -24,7 +23,7 @@ type HTTPC2ProfileView struct {
 
 // ListHTTPC2Profiles returns HTTP C2 profiles known to the Sliver server.
 func (c *Client) ListHTTPC2Profiles() ([]HTTPC2ProfileView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.GetHTTPC2Profiles(ctx, &mmqembjv.Empty{})
 	if err != nil {
@@ -53,7 +52,7 @@ func (c *Client) GetHTTPC2Profile(name string) (*HTTPC2ProfileView, error) {
 	if name == "" {
 		return nil, fmt.Errorf("profile name is required")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	cfg, err := c.RPC.GetHTTPC2ProfileByName(ctx, &clientpb.C2ProfileReq{Name: name})
 	if err != nil {
@@ -79,7 +78,7 @@ func (c *Client) SaveHTTPC2Profile(cfg *clientpb.HTTPC2Config, overwrite bool) e
 	if cfg == nil || cfg.Name == "" {
 		return fmt.Errorf("config.name is required")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	_, err := c.RPC.SaveHTTPC2Profile(ctx, &clientpb.HTTPC2ConfigReq{
 		Overwrite: overwrite,

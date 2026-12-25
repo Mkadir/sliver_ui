@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../lib/api'
 import type { ExecResult } from '../../lib/types'
@@ -7,9 +7,19 @@ export default function ExecTab({ sessionId }: { sessionId: string }) {
   const { t } = useTranslation()
   const [path, setPath] = useState('')
   const [args, setArgs] = useState('')
+  const [timeoutSec, setTimeoutSec] = useState('')
   const [running, setRunning] = useState(false)
+  const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState('')
   const [result, setResult] = useState<ExecResult | null>(null)
+
+  // A ticker while a command is running: a long search no longer looks frozen.
+  useEffect(() => {
+    if (!running) return
+    setElapsed(0)
+    const timer = window.setInterval(() => setElapsed((s) => s + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [running])
 
   const run = async () => {
     if (!path) return
@@ -17,6 +27,7 @@ export default function ExecTab({ sessionId }: { sessionId: string }) {
     setError('')
     setResult(null)
     try {
+      const budget = Number(timeoutSec)
       const r = await api.exec(
         sessionId,
         path,
@@ -24,6 +35,7 @@ export default function ExecTab({ sessionId }: { sessionId: string }) {
           .split(/\s+/)
           .map((s) => s.trim())
           .filter(Boolean),
+        budget > 0 ? budget : undefined,
       )
       setResult(r)
     } catch (e) {
@@ -56,8 +68,18 @@ export default function ExecTab({ sessionId }: { sessionId: string }) {
           onChange={(e) => setArgs(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && run()}
         />
+        <input
+          className="exec-timeout"
+          type="text"
+          inputMode="numeric"
+          title={t('exec.timeoutHint')}
+          placeholder={t('exec.timeoutPlaceholder')}
+          value={timeoutSec}
+          onChange={(e) => setTimeoutSec(e.target.value.replace(/[^0-9]/g, ''))}
+          onKeyDown={(e) => e.key === 'Enter' && run()}
+        />
         <button type="button" className="btn primary" onClick={run} disabled={running || !path}>
-          {running ? t('exec.running') : t('exec.run')}
+          {running ? t('exec.runningFor', { s: elapsed }) : t('exec.run')}
         </button>
       </div>
       {error && <div className="error-banner">{error}</div>}

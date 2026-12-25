@@ -1225,12 +1225,16 @@ export default {
     args: 'Arguments',
     run: 'Run',
     running: 'Running...',
+    runningFor: 'Running… {{s}}s',
+    timeoutPlaceholder: 'Timeout s (default 600)',
+    timeoutHint:
+      'How long to wait for the command, in seconds (5–7200). Empty = SLIVER_UI_EXEC_TIMEOUT (600 s).',
     output: 'Output',
     stdout: 'STDOUT',
     stderr: 'STDERR',
     exitCode: 'Exit code',
     failed: 'Failed',
-    hint: 'Run a binary on the session and capture its output (e.g. /bin/whoami).',
+    hint: 'Run a binary on the session and capture its output (e.g. /bin/whoami). Long searches (find, dir /s, Get-ChildItem -Recurse, grep -r) get 10 minutes by default — raise the timeout field or SLIVER_UI_EXEC_TIMEOUT for slower disks.',
   },
   screenshot: {
     take: 'Take Screenshot',

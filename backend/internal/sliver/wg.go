@@ -3,7 +3,6 @@ package sliver
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
 	"github.com/bishopfox/sliver/protobuf/mmqembjv"
@@ -53,7 +52,7 @@ func wgSocksToView(s *cpmfczjv.MKQcawkYwtjez) WGSocksServerView {
 
 // GenerateWGClientConfig generates a WireGuard client configuration on the server.
 func (c *Client) GenerateWGClientConfig() (*WGClientConfigView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.GenerateWGClientConfig(ctx, &mmqembjv.Empty{})
 	if err != nil {
@@ -72,7 +71,7 @@ func (c *Client) GenerateWGClientConfig() (*WGClientConfigView, error) {
 
 // GenerateUniqueIP generates a unique WireGuard client IP.
 func (c *Client) GenerateUniqueIP() (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.GenerateUniqueIP(ctx, &mmqembjv.Empty{})
 	if err != nil {
@@ -86,7 +85,7 @@ func (c *Client) GenerateUniqueIP() (string, error) {
 
 // WGForwarders lists the TCP forwarders of a session's WireGuard interface.
 func (c *Client) WGForwarders(sessionID string) ([]WGTCPForwarderView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.WGListForwarders(ctx, &cpmfczjv.MKTSVZgfokffkhsRec{
 		Request: &mmqembjv.Request{SessionID: sessionID},
@@ -106,7 +105,7 @@ func (c *Client) WGForwarders(sessionID string) ([]WGTCPForwarderView, error) {
 
 // WGStartPortForward starts a TCP port forward on a session's WireGuard interface.
 func (c *Client) WGStartPortForward(sessionID string, localPort int32, remoteAddress string) (WGTCPForwarderView, bool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.WGStartPortForward(ctx, &cpmfczjv.MKPcrfTilwmrlMvonhBgy{
 		LocalPort:     localPort,
@@ -124,7 +123,7 @@ func (c *Client) WGStartPortForward(sessionID string, localPort int32, remoteAdd
 
 // WGStopPortForward stops a TCP port forward on a session's WireGuard interface.
 func (c *Client) WGStopPortForward(sessionID string, id int32) (WGTCPForwarderView, bool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.WGStopPortForward(ctx, &cpmfczjv.MKPcrfTilwmrlMvqlHya{
 		ID:      id,
@@ -141,7 +140,7 @@ func (c *Client) WGStopPortForward(sessionID string, id int32) (WGTCPForwarderVi
 
 // MKQcawkYwtjezg lists the SOCKS5 servers of a session's WireGuard interface.
 func (c *Client) MKQcawkYwtjezg(sessionID string) ([]WGSocksServerView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.WGListSocksServers(ctx, &cpmfczjv.MKQcawkYwtjezgNkk{
 		Request: &mmqembjv.Request{SessionID: sessionID},
@@ -161,7 +160,7 @@ func (c *Client) MKQcawkYwtjezg(sessionID string) ([]WGSocksServerView, error) {
 
 // WGStartSocks starts a SOCKS5 server on a session's WireGuard interface.
 func (c *Client) WGStartSocks(sessionID string, port int32) (WGSocksServerView, bool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.WGStartSocks(ctx, &cpmfczjv.MKQcawkYnkfpFcq{
 		Port:    port,
@@ -178,7 +177,7 @@ func (c *Client) WGStartSocks(sessionID string, port int32) (WGSocksServerView, 
 
 // WGStopSocks stops a SOCKS5 server on a session's WireGuard interface.
 func (c *Client) WGStopSocks(sessionID string, id int32) (WGSocksServerView, bool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.WGStopSocks(ctx, &cpmfczjv.MKQcawkYnedLki{
 		ID:      id,

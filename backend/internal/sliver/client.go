@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -174,7 +173,7 @@ func Connect(cfg *ProfileConfig) (*Client, error) {
 	}
 	creds := credentials.NewTLS(tlsConfig)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), connectTimeout)
 	defer cancel()
 
 	addr := fmt.Sprintf("%s:%d", cfg.LHost, cfg.LPort)
@@ -185,6 +184,9 @@ func Connect(cfg *ProfileConfig) (*Client, error) {
 		grpc.WithTransportCredentials(creds),
 		grpc.WithPerRPCCredentials(tokenAuth{token: cfg.Token}),
 		grpc.WithBlock(),
+		// Map our context deadline into Request.Timeout; sliver falls back to
+		// 30 s server-side otherwise (see request_timeout.go).
+		grpc.WithChainUnaryInterceptor(propagateRequestTimeout),
 		grpc.WithDefaultCallOptions(
 			grpc.MaxCallRecvMsgSize(maxMsgSize),
 			grpc.MaxCallSendMsgSize(maxMsgSize),
@@ -251,7 +253,7 @@ func (c *Client) Probe(ctx context.Context) error {
 
 // Version queries the sliver-server version.
 func (c *Client) Version() (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	ver, err := c.RPC.GetVersion(ctx, &mmqembjv.Empty{})
 	if err != nil {

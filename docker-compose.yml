@@ -35,6 +35,16 @@ services:
       SLIVER_IMPLANT_PROFILE: ${SLIVER_IMPLANT_PROFILE:-lite}
       # Extra profile dirs (os.PathListSeparator separated).
       SLIVER_CLIENT_CONFIGS: /configs
+      # Optional RPC budgets (internal/sliver/timeouts.go). Empty = defaults:
+      # exec 10m, ls 3m, transfer 60m, heavy 10m, op 60s, quick 15s, build 30m.
+      SLIVER_UI_EXEC_TIMEOUT: ${SLIVER_UI_EXEC_TIMEOUT:-}
+      SLIVER_UI_LS_TIMEOUT: ${SLIVER_UI_LS_TIMEOUT:-}
+      SLIVER_UI_TRANSFER_TIMEOUT: ${SLIVER_UI_TRANSFER_TIMEOUT:-}
+      SLIVER_UI_HEAVY_TIMEOUT: ${SLIVER_UI_HEAVY_TIMEOUT:-}
+      SLIVER_UI_OP_TIMEOUT: ${SLIVER_UI_OP_TIMEOUT:-}
+      SLIVER_UI_BUILD_TIMEOUT: ${SLIVER_UI_BUILD_TIMEOUT:-}
+      SLIVER_UI_LOADER_TIMEOUT: ${SLIVER_UI_LOADER_TIMEOUT:-}
+      SLIVER_UI_CONNECT_TIMEOUT: ${SLIVER_UI_CONNECT_TIMEOUT:-}
     volumes:
       # sliver-client *.json profiles (read-only; contains private keys).
       - ${SLIVER_CONFIGS_DIR:-./docker/sliver-client}:/configs:ro

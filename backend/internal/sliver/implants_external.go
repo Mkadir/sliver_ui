@@ -12,8 +12,13 @@ import (
 const (
 	externalFailedEvent    = "external-build-failed"
 	externalCompletedEvent = "external-build-completed"
-	externalWaitTimeout    = 3 * time.Minute
 )
+
+// externalWaitTimeout: external builders (GitHub Actions, a remote worker)
+// compile in their own CI, which routinely takes 5–15 minutes. The old 3 minute
+// wait gave up before the build could finish; SLIVER_UI_EXTERNAL_BUILD_TIMEOUT
+// overrides it.
+var externalWaitTimeout = durationEnv("SLIVER_UI_EXTERNAL_BUILD_TIMEOUT", 20*time.Minute)
 
 // generateExternalImplant mirrors CLI `generate --external-builder`:
 // GenerateExternal, wait for builder events, then Regenerate to fetch the file.
@@ -36,7 +41,7 @@ func (c *Client) generateExternalImplant(req *GenerateRequest, hub *EventHub) (m
 		defer hub.Unsubscribe(subID)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
 	ext, err := c.RPC.GenerateExternal(ctx, &clientpb.ExternalGenerateReq{
 		Name:        req.Name,
@@ -179,7 +184,7 @@ func (c *Client) GenerateSpoofMetadata(req *SpoofMetadataRequest) error {
 		}
 		pe.Icon = &clientpb.SpoofMetadataFile{Name: iconName, Data: icon}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), heavyTimeout)
 	defer cancel()
 	_, err = c.RPC.GenerateSpoofMetadata(ctx, &clientpb.GenerateSpoofMetadataReq{
 		ImplantBuildID: buildID,

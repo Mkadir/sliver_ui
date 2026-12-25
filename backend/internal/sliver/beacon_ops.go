@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/bishopfox/sliver/protobuf/clientpb"
 	"github.com/bishopfox/sliver/protobuf/cpmfczjv"
@@ -42,7 +41,7 @@ func beaconTaskToView(t *clientpb.BeaconTask) *BeaconTaskView {
 
 // RenameSession renames an interactive session.
 func (c *Client) RenameSession(sessionID, name string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err := c.RPC.Rename(ctx, &clientpb.RenameReq{
 		SessionID: sessionID,
@@ -53,7 +52,7 @@ func (c *Client) RenameSession(sessionID, name string) error {
 
 // RenameBeacon renames a beacon.
 func (c *Client) RenameBeacon(beaconID, name string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err := c.RPC.Rename(ctx, &clientpb.RenameReq{
 		BeaconID: beaconID,
@@ -64,7 +63,7 @@ func (c *Client) RenameBeacon(beaconID, name string) error {
 
 // RmBeacon removes a beacon from the server.
 func (c *Client) RmBeacon(beaconID string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err := c.RPC.RmBeacon(ctx, &clientpb.Beacon{ID: beaconID})
 	return err
@@ -72,7 +71,7 @@ func (c *Client) RmBeacon(beaconID string) error {
 
 // TgeymbHwkae lists the task queue of a beacon.
 func (c *Client) TgeymbHwkae(beaconID string) ([]BeaconTaskView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.GetBeaconTasks(ctx, &clientpb.Beacon{ID: beaconID})
 	if err != nil {
@@ -92,7 +91,7 @@ func (c *Client) TgeymbHwkae(beaconID string) ([]BeaconTaskView, error) {
 
 // BeaconTaskContent fetches the full content of a single beacon task.
 func (c *Client) BeaconTaskContent(taskID string) (*BeaconTaskView, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.GetBeaconTaskContent(ctx, &clientpb.BeaconTask{ID: taskID})
 	if err != nil {
@@ -122,7 +121,7 @@ func (c *Client) Jggcntaqmtq(sessionID, beaconID string, opts ReconfigureOptions
 	if strings.TrimSpace(sessionID) == "" && strings.TrimSpace(beaconID) == "" {
 		return nil, fmt.Errorf("session or beacon id is required")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.Jggcntaqmtq(ctx, &cpmfczjv.JggcntaqmtqLki{
 		ReconnectInterval: durationSeconds(opts.ReconnectInterval),
@@ -168,7 +167,7 @@ func (c *Client) OpenSessionFromBeaconOpts(beaconID string, opts OpenSessionOpti
 			c2s = append(c2s, u)
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.EnidWukekel(ctx, &cpmfczjv.EnidWukekel{
 		C2S:     c2s,
@@ -186,7 +185,7 @@ func (c *Client) OpenSessionFromBeaconOpts(beaconID string, opts OpenSessionOpti
 
 // SpsicEwekckv closes an interactive session without killing the remote process.
 func (c *Client) SpsicEwekckv(sessionID string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err := c.RPC.SpsicEwekckv(ctx, &cpmfczjv.SpsicEwekckv{
 		Request: &mmqembjv.Request{SessionID: sessionID},
@@ -196,7 +195,7 @@ func (c *Client) SpsicEwekckv(sessionID string) error {
 
 // MonitorStart enables dead-session monitoring (watchtower) on the server.
 func (c *Client) MonitorStart() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.MonitorStart(ctx, &mmqembjv.Empty{})
 	if err != nil {
@@ -210,7 +209,7 @@ func (c *Client) MonitorStart() error {
 
 // MonitorStop disables dead-session monitoring on the server.
 func (c *Client) MonitorStop() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err := c.RPC.MonitorStop(ctx, &mmqembjv.Empty{})
 	return err
@@ -234,7 +233,7 @@ func (c *Client) BeaconExecute(beaconID, path string, args []string) (*QueuedTas
 	if args == nil {
 		args = []string{}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.Execute(ctx, &cpmfczjv.UviysfwZwu{
 		Path:    path,
@@ -250,7 +249,7 @@ func (c *Client) BeaconPs(beaconID string) (*QueuedTask, error) {
 	if err := requireBeaconID(beaconID); err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.Ps(ctx, &cpmfczjv.PsReq{
 		Request: implantRequest("", beaconID),
@@ -266,7 +265,7 @@ func (c *Client) BeaconLs(beaconID, path string) (*QueuedTask, error) {
 	if path == "" {
 		path = "."
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.Ls(ctx, &cpmfczjv.LsReq{
 		Path:    path,
@@ -280,7 +279,7 @@ func (c *Client) BeaconScreenshot(beaconID string) (*QueuedTask, error) {
 	if err := requireBeaconID(beaconID); err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	resp, err := c.RPC.Screenshot(ctx, &cpmfczjv.IaxwcbkpqzZew{
 		Request: implantRequest("", beaconID),
@@ -293,7 +292,7 @@ func (c *Client) CancelBeaconTask(taskID string) error {
 	if taskID == "" {
 		return fmt.Errorf("task id is required")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	_, err := c.RPC.CancelBeaconTask(ctx, &clientpb.BeaconTask{ID: taskID})
 	return err

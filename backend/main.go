@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -43,8 +44,15 @@ func main() {
 	}
 
 	log.Printf("Sliver UI API listening on %s", *addr)
+	// No WriteTimeout: a download or a long exec legitimately holds the response
+	// open for many minutes (budgets live in internal/sliver/timeouts.go).
+	srvHTTP := &http.Server{
+		Addr:              *addr,
+		Handler:           srv.Routes(),
+		ReadHeaderTimeout: 15 * time.Second,
+	}
 	go func() {
-		if err := http.ListenAndServe(*addr, srv.Routes()); err != nil {
+		if err := srvHTTP.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}
 	}()
