@@ -1,0 +1,20 @@
+{
+  "name": "sliver-ui-desktop",
+  "productName": "Sliver UI",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Desktop shell for the Sliver UI operator console",
+  "author": "Mkadir",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "SLIVER_UI_DEVTOOLS=1 electron .",
+    "pack": "electron-builder --dir --publish never",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "44.10.2",
+    "electron-builder": "^26.15.3"
+  }
+}

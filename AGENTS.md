@@ -11,6 +11,7 @@ Sliver UI: React + Vite frontend (`frontend/`) and Go backend (`backend/`, modul
 - `make docker-build-loaders` — UI image + Go toolchain inside (Loaders → Build works in the container; the plain image is compiler-free). Switch with `SLIVER_UI_IMAGE=sliver-ui:loaders`. `GET /api/info` exposes `tools.go`/`tools.mingw` so the Loaders page can disable the button instead of failing.
 - `make sliver-server` — clone BishopFox/sliver v1.7.3 into `third_party/sliver/`, apply generator patches, build `sliver-server` + `sliver-client`. `install.sh --with-server` (default) installs both.
 - `make test` — frontend `vitest run` + backend `go test ./...`.
+- `make desktop-deps` / `make desktop-run` / `make desktop-dist` — Electron shell in `desktop/` (spawns `./sliver-ui` on a free 127.0.0.1 port and opens a window on it; `make build` first). `desktop/electron-builder.yml` packages dmg+zip / NSIS / AppImage with the backend as `resources/bin/sliver-ui(.exe)`; `.github/workflows/desktop.yml` builds all three. `SLIVER_UI_BIN`, `SLIVER_UI_USERDATA`, `SLIVER_UI_DEVTOOLS=1` aid local testing.
 - `make e2e` — live end-to-end smoke against a running UI (`scripts/e2e_smoke.py`, default `http://127.0.0.1:5173`; use `E2E_BASE`/`E2E_NO_TOOLCHAIN=1` for the container image). Generates an implant + loader and checks OPSEC/stage-0/HTTP-C2/spoof/stage/listener/manifest behaviour; exits 1 on any failure.
 - `make vet` — `go vet ./...` in `backend/`.
 - `make detect-scan DETECT_FILES="a.exe b.bin"` — offline static self-check (`scripts/av_selfcheck.py`).

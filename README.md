@@ -184,6 +184,35 @@ Sliver's client verifies the server with the shared CA rather than the dial
 address, so the operator certificate keeps working from any host. The Docker UI
 image already publishes `8080` on all interfaces (`SLIVER_UI_PORT`).
 
+### Desktop app (Electron)
+
+A native wrapper over the same console — no second UI to maintain. The shell
+starts the bundled `sliver-ui` binary on a free `127.0.0.1` port and shows the
+window there (loopback = secure context, so WebCrypto, clipboard and the
+terminal WebSocket behave exactly as on `localhost`).
+
+```bash
+make build          # ./sliver-ui with the embedded UI
+make desktop-deps   # npm install in desktop/ (Electron, ~150 MB first time)
+make desktop-run    # or: cd desktop && npm start
+
+make desktop-dist   # installers in desktop/dist/ (dmg+zip / NSIS / AppImage)
+```
+
+- Bundles the backend as `resources/bin/sliver-ui(.exe)`; nothing to install on
+  the target machine.
+- **File → Add operator profile…** imports sliver-client JSONs (stored 0600
+  under the app data dir); `~/.sliver-client/configs` is scanned too. With a
+  single profile the app auto-connects on launch.
+- Downloads (implants, loaders, stages) land in the OS Downloads folder with a
+  click-to-reveal notification.
+- Crash recovery: backend restarts up to 3× and reloads the window; the log
+  lives in `File → Open logs folder`.
+- Local builds are unsigned: macOS needs Right-click → Open once, Windows
+  "More info → Run anyway". CI: `.github/workflows/desktop.yml` (workflow_dispatch
+  or `v*` tags) produces macOS arm64, Windows amd64 and Linux amd64 installers.
+- Details and troubleshooting: [`desktop/README.md`](desktop/README.md).
+
 ### Production binary
 
 ```bash

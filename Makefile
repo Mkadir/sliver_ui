@@ -10,7 +10,7 @@ ifeq ($(GOOS),windows)
 GO_LDFLAGS += -H=windowsgui
 endif
 
-.PHONY: all frontend-build backend-build build test vet run dev up clean sliver-server sliverpatch pack-bundle docker-build docker-up docker-teamserver-up docker-teamserver-full docker-teamserver-mingw docker-down docker-logs detect-scan detect-diff
+.PHONY: all frontend-build backend-build build test vet run dev up clean sliver-server sliverpatch pack-bundle docker-build docker-up docker-teamserver-up docker-teamserver-full docker-teamserver-mingw docker-down docker-logs detect-scan detect-diff desktop-deps desktop-run desktop-dist
 
 all: build
 
@@ -28,6 +28,20 @@ backend-build:
 
 ## build: full single-binary production build (frontend embedded in backend).
 build: frontend-build backend-build
+
+## desktop-deps: install Electron + electron-builder for desktop/ (first run ~150 MB).
+desktop-deps:
+	cd desktop && npm install
+
+## desktop-run: start the desktop app from source. Needs `make build` first so
+## the backend binary exists at ./sliver-ui (or set SLIVER_UI_BIN).
+desktop-run:
+	cd desktop && npm start
+
+## desktop-dist: build the backend + package the desktop app for this OS into
+## desktop/dist/ (dmg+zip on macOS, NSIS on Windows, AppImage on Linux).
+desktop-dist: build
+	cd desktop && npm install && npm run dist
 
 ## test: run frontend and backend tests.
 test:

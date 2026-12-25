@@ -1,0 +1,62 @@
+# electron-builder configuration for the Sliver UI desktop shell.
+#
+# The Go binary (UI + API in one process) is bundled as an extra resource:
+#   ../sliver-ui      (macOS / Linux, built by `make build`)
+#   ../sliver-ui.exe  (Windows)
+# Build the backend for the target platform *before* packaging.
+
+appId: com.mkadir.sliverui
+productName: Sliver UI
+artifactName: SliverUI-${version}-${os}-${arch}.${ext}
+copyright: Copyright © Mkadir
+directories:
+  output: dist
+  buildResources: assets
+files:
+  - main.js
+  - lib/**/*
+  - assets/**/*
+  - package.json
+
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - dmg
+    - zip
+  icon: assets/icon.icns
+  darkModeSupport: true
+  # Local/CI builds are unsigned; Gatekeeper asks once on first open (right-click → Open).
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extraResources:
+    - from: ../sliver-ui
+      to: bin/sliver-ui
+
+win:
+  target:
+    - nsis
+  icon: assets/icon.ico
+  extraResources:
+    - from: ../sliver-ui.exe
+      to: bin/sliver-ui.exe
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  shortcutName: Sliver UI
+
+linux:
+  target:
+    - AppImage
+  category: Development
+  icon: assets/icon.png
+  synopsis: Sliver UI operator console
+  desktop:
+    entry:
+      StartupWMClass: sliver-ui
+  extraResources:
+    - from: ../sliver-ui
+      to: bin/sliver-ui
